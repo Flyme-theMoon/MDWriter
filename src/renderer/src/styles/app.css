@@ -37,6 +37,14 @@ button {
 }
 
 .app-shell {
+  --glass-highlight: rgb(255 255 255 / 0.65);
+  --glass-sheen: rgb(255 255 255 / 0.26);
+  --glass-button-edge: inset 0 1px 0 var(--glass-highlight);
+  --glass-button-fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--popover) 92%, transparent),
+    color-mix(in srgb, var(--card) 64%, transparent)
+  );
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr);
@@ -44,6 +52,11 @@ button {
   height: 100vh;
   min-width: 0;
   background: var(--background);
+}
+
+html.dark .app-shell {
+  --glass-highlight: rgb(255 255 255 / 0.12);
+  --glass-sheen: rgb(255 255 255 / 0.06);
 }
 
 .topbar {
@@ -272,15 +285,10 @@ button {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--foreground);
-  box-shadow: none;
-}
-
-.icon-button:hover:not(:disabled) {
-  border-color: var(--ring);
 }
 
 .icon-button:disabled {
@@ -424,10 +432,8 @@ button {
 }
 
 .sidebar-mode-button.active {
-  background: var(--popover);
   border-color: var(--border);
   color: var(--foreground);
-  box-shadow: var(--shadow-xs);
 }
 
 .sidebar-collapse-button,
@@ -440,7 +446,7 @@ button {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--sidebar-foreground);
@@ -450,8 +456,6 @@ button {
 
 .sidebar-collapse-button:hover,
 .sidebar-expand-button:hover {
-  background: var(--sidebar-accent);
-  border-color: var(--border);
   color: var(--foreground);
 }
 
@@ -822,10 +826,8 @@ button.file-item.active {
 }
 
 .mode-button.active {
-  background: var(--popover);
   border-color: var(--border);
   color: var(--foreground);
-  box-shadow: var(--shadow-xs);
 }
 
 .editor-area,
@@ -2238,10 +2240,6 @@ html.dark .milkdown-host {
   color: var(--destructive);
 }
 
-.dialog-button.danger:hover {
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
-}
-
 .dialog-icon-button {
   width: 30px;
   padding: 0;
@@ -2386,13 +2384,83 @@ html.dark .milkdown-host {
   background: rgba(255, 255, 255, 0.16);
 }
 
+.icon-button,
+.sidebar-collapse-button,
+.sidebar-expand-button,
+.file-action-button,
+.mode-button.active,
+.sidebar-mode-button.active,
+.empty-welcome-button,
+.dialog-icon-button,
+.dialog-button:not(.primary, .danger) {
+  background-image: var(--glass-button-fill);
+  box-shadow: var(--glass-button-edge), var(--shadow-xs);
+}
+
+.icon-button[aria-expanded='true'],
+.icon-button:hover:not(:disabled),
+.sidebar-collapse-button:hover,
+.sidebar-expand-button:hover {
+  border-color: var(--ring);
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.window-control-button:not(.close):is(:hover, :focus-visible),
+.mode-button:not(.active):is(:hover, :focus-visible),
+.sidebar-mode-button:not(.active):is(:hover, :focus-visible),
+.tab-close:is(:hover, :focus-visible),
+.dialog-icon-button:is(:hover, :focus-visible),
+.export-menu-popover button:is(:hover, :focus-visible),
+.file-context-item:not(:disabled):is(:hover, :focus-visible),
+.current-search-button:not(:disabled):is(:hover, :focus-visible),
+.table-toolbar button:is(:hover, :focus-visible),
+.format-bubble button:is(:hover, :focus-visible) {
+  background-image: var(--glass-button-fill);
+  box-shadow: var(--glass-button-edge);
+}
+
+.dialog-button.primary {
+  background-image: linear-gradient(180deg, var(--glass-sheen), transparent);
+  box-shadow: var(--glass-button-edge);
+}
+
+.dialog-button.danger {
+  border-color: color-mix(in srgb, var(--destructive) 26%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--destructive) 12%, transparent),
+    color-mix(in srgb, var(--destructive) 4%, transparent)
+  );
+}
+
+.dialog-button.danger:hover {
+  border-color: var(--destructive);
+  background-color: color-mix(in srgb, var(--destructive) 8%, transparent);
+}
+
+.export-menu-popover,
+.file-context-menu,
+.current-search-bar,
+.table-toolbar,
+.format-bubble,
+.unsaved-dialog {
+  border-top-color: color-mix(in srgb, var(--border), var(--glass-highlight));
+  background-image: linear-gradient(180deg, var(--glass-sheen), transparent 112px);
+}
+
 @supports (backdrop-filter: blur(1px)) {
   .export-menu-popover,
   .file-context-menu,
   .current-search-bar,
+  .table-toolbar,
   .format-bubble {
     background-color: color-mix(in srgb, var(--popover) 84%, transparent);
     backdrop-filter: blur(7px);
+  }
+
+  .unsaved-dialog {
+    background-color: color-mix(in srgb, var(--popover) 86%, transparent);
+    backdrop-filter: blur(12px);
   }
 }
 
