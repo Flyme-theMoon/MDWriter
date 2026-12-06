@@ -630,12 +630,6 @@ export default function App() {
     }
   }, [activeTab?.content])
 
-  const modeLabel = {
-    source: '源码',
-    split: '分栏',
-    preview: '预览编辑'
-  }[mode]
-
   const canPaste =
     copiedFile !== null &&
     contextMenu !== null &&
@@ -2024,13 +2018,8 @@ export default function App() {
       </main>
 
       <footer className="statusbar">
-        <span>{modeLabel}</span>
         <span>{stats.words} 词</span>
         <span>{stats.chars} 字符</span>
-        <span className="status-spacer" />
-        {window.mdwriter && (
-          <span>Electron {window.mdwriter.versions.electron}</span>
-        )}
       </footer>
 
       {contextMenu && (

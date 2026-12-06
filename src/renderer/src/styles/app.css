@@ -2058,10 +2058,6 @@ html.dark .milkdown-host {
   font-size: 11px;
 }
 
-.status-spacer {
-  flex: 1;
-}
-
 .unsaved-dialog-backdrop {
   position: fixed;
   inset: 0;
