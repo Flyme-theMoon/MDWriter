@@ -131,6 +131,35 @@ button {
   color: var(--muted-foreground);
 }
 
+.tab-strip-frame {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.tab-strip-frame[data-overflow-left]::before,
+.tab-strip-frame[data-overflow-right]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 18px;
+  background: linear-gradient(var(--fade-direction), transparent, var(--background));
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(var(--fade-direction), transparent, black 65%);
+  pointer-events: none;
+}
+
+.tab-strip-frame[data-overflow-left]::before {
+  --fade-direction: to left;
+  left: 0;
+}
+
+.tab-strip-frame[data-overflow-right]::after {
+  --fade-direction: to right;
+  right: 0;
+}
+
 .tab-strip {
   display: flex;
   align-items: center;
@@ -165,6 +194,27 @@ button {
 .tab span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tab:first-child,
+.tab:last-child {
+  position: relative;
+}
+
+.tab-strip-edge {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.tab-strip-edge.start {
+  left: -1px;
+}
+
+.tab-strip-edge.end {
+  right: -1px;
 }
 
 .tab:hover {
@@ -736,11 +786,6 @@ button.file-item.active {
   border-bottom: 1px solid var(--border);
   background: var(--background);
   gap: calc(var(--spacing) * 3);
-}
-
-.toolbar .tab-strip {
-  flex: 1;
-  min-width: 0;
 }
 
 .toolbar .top-actions {
@@ -2339,6 +2384,16 @@ html.dark .milkdown-host {
 
 .lightbox-close:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .export-menu-popover,
+  .file-context-menu,
+  .current-search-bar,
+  .format-bubble {
+    background-color: color-mix(in srgb, var(--popover) 84%, transparent);
+    backdrop-filter: blur(7px);
+  }
 }
 
 @media (max-width: 900px) {

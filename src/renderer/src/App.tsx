@@ -186,6 +186,8 @@ const initialTabs: EditorTab[] = []
 export default function App() {
   const [tabs, setTabs] = useState<EditorTab[]>(initialTabs)
   const [activeTabId, setActiveTabId] = useState(initialTabs[0]?.id ?? '')
+  const [tabStripOverflowLeft, setTabStripOverflowLeft] = useState(false)
+  const [tabStripOverflowRight, setTabStripOverflowRight] = useState(false)
   const [mode, setMode] = useState<EditorMode>('split')
   const [sidebarMode, setSidebarMode] = useState<'files' | 'outline'>('files')
   const [dark, setDark] = useState(false)
@@ -230,6 +232,9 @@ export default function App() {
   const splitScrollTargetRef = useRef<HTMLElement | null>(null)
   const splitScrollSyncingRef = useRef(false)
   const editorAreaRef = useRef<HTMLDivElement>(null)
+  const tabStripRef = useRef<HTMLDivElement>(null)
+  const tabStripStartRef = useRef<HTMLSpanElement>(null)
+  const tabStripEndRef = useRef<HTMLSpanElement>(null)
   const currentSearchInputRef = useRef<HTMLInputElement>(null)
   const currentSearchRangesRef = useRef<Range[]>([])
   const nextId = useRef(3)
@@ -239,6 +244,8 @@ export default function App() {
   const isMac = window.mdwriter?.platform === 'darwin'
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
+  const firstTabId = tabs[0]?.id
+  const lastTabId = tabs.at(-1)?.id
   const outlineHeadings = useMemo(
     () => extractOutline(activeTab?.content ?? ''),
     [activeTab?.content]
@@ -270,6 +277,35 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
+
+  useEffect(() => {
+    const strip = tabStripRef.current
+    const start = tabStripStartRef.current
+    const end = tabStripEndRef.current
+    if (!strip || !start || !end) {
+      setTabStripOverflowLeft(false)
+      setTabStripOverflowRight(false)
+      return
+    }
+
+    // Watch both ends so scrolling and resize need no separate handlers.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const isClipped = entry.intersectionRatio < 0.5
+          if (entry.target === start) {
+            setTabStripOverflowLeft(isClipped)
+          } else {
+            setTabStripOverflowRight(isClipped)
+          }
+        }
+      },
+      { root: strip, threshold: 0.5 }
+    )
+    observer.observe(start)
+    observer.observe(end)
+    return () => observer.disconnect()
+  }, [firstTabId, lastTabId])
 
   useEffect(() => {
     if (mode !== 'split' || !activeTab) return
@@ -1526,40 +1562,53 @@ export default function App() {
 
   const tabStrip = (
     <div
-      className="tab-strip"
-      role="tablist"
-      aria-label="打开的文档"
-      onWheel={(event) => {
-        const delta =
-          Math.abs(event.deltaX) > Math.abs(event.deltaY)
-            ? event.deltaX
-            : event.deltaY
-        event.currentTarget.scrollLeft += delta
-      }}
+      className="tab-strip-frame"
+      data-overflow-left={tabStripOverflowLeft ? '' : undefined}
+      data-overflow-right={tabStripOverflowRight ? '' : undefined}
     >
-      {tabs.map((tab) => (
-        <div
-          className={`tab${tab.id === activeTab?.id ? ' active' : ''}`}
-          key={tab.id}
-          role="tab"
-          aria-selected={tab.id === activeTab?.id}
-          onClick={() => setActiveTabId(tab.id)}
-        >
-          <span>{tab.title}</span>
-          {tab.dirty && <span className="tab-dirty-dot" aria-label="未保存" />}
-          <button
-            className="tab-close"
-            type="button"
-            aria-label={`关闭 ${tab.title}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              requestCloseTab(tab.id)
-            }}
+      <div
+        className="tab-strip"
+        ref={tabStripRef}
+        role="tablist"
+        aria-label="打开的文档"
+        onWheel={(event) => {
+          const delta =
+            Math.abs(event.deltaX) > Math.abs(event.deltaY)
+              ? event.deltaX
+              : event.deltaY
+          event.currentTarget.scrollLeft += delta
+        }}
+      >
+        {tabs.map((tab) => (
+          <div
+            className={`tab${tab.id === activeTab?.id ? ' active' : ''}`}
+            key={tab.id}
+            role="tab"
+            aria-selected={tab.id === activeTab?.id}
+            onClick={() => setActiveTabId(tab.id)}
           >
-            <X size={13} />
-          </button>
-        </div>
-      ))}
+            {tab.id === firstTabId && (
+              <span className="tab-strip-edge start" ref={tabStripStartRef} aria-hidden="true" />
+            )}
+            <span>{tab.title}</span>
+            {tab.dirty && <span className="tab-dirty-dot" aria-label="未保存" />}
+            <button
+              className="tab-close"
+              type="button"
+              aria-label={`关闭 ${tab.title}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                requestCloseTab(tab.id)
+              }}
+            >
+              <X size={13} />
+            </button>
+            {tab.id === lastTabId && (
+              <span className="tab-strip-edge end" ref={tabStripEndRef} aria-hidden="true" />
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 
