@@ -27,7 +27,8 @@
 }
 
 .app-shell {
-  grid-template-rows: 54px minmax(0, 1fr) 32px;
+  grid-template-rows: 54px minmax(0, 1fr);
+  padding-bottom: 14px;
   isolation: isolate;
   background: var(--background);
 }
@@ -42,15 +43,12 @@
   z-index: -1;
 }
 
-/* Protect controls and counts even with high-contrast photos at full strength. */
+/* Protect controls even with high-contrast photos at full strength. */
 .app-shell:has(.window-wallpaper:not([hidden])) {
   --glass: color-mix(in srgb, var(--background) 70%, transparent);
 }
 .app-shell:has(.window-wallpaper:not([hidden])) .topbar {
   background: linear-gradient(var(--background), var(--glass) 70%, transparent);
-}
-.app-shell:has(.window-wallpaper:not([hidden])) .statusbar {
-  background: radial-gradient(ellipse 230px 70px at right center, var(--background) 36%, transparent);
 }
 
 .background-trigger { anchor-name: --background-button; }
@@ -168,8 +166,6 @@
 .window-control-button { width: 36px; height: 36px; }
 .sidebar {
   margin-left: 14px;
-  grid-row: 2 / 4;
-  margin-bottom: 14px;
   container-type: inline-size;
 }
 .sidebar-rail {
@@ -257,12 +253,12 @@
 }
 
 .statusbar {
-  grid-column: 2;
+  flex: 0 0 28px;
   justify-content: flex-end;
-  padding-right: 28px;
+  padding: 0 22px 4px;
   background: transparent;
   border: 0;
-  color: var(--foreground);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .mode-switch {
@@ -330,9 +326,6 @@
   .icon-button:not(.export-menu-trigger) { width: 30px; }
   .tab { max-width: 130px; gap: 4px; padding-inline: 8px; }
   .tab > svg { display: none; }
-}
-@media (max-width: 900px) {
-  .statusbar { grid-column: 1; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,

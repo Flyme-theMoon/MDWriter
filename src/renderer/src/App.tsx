@@ -2034,12 +2034,12 @@ export default function App() {
             </Suspense>
           )}
         </div>
-      </main>
 
-      <footer className="statusbar">
-        <span>{stats.words} 词</span>
-        <span>{stats.chars} 字符</span>
-      </footer>
+        <footer className="statusbar">
+          <span>{stats.words} 词</span>
+          <span>{stats.chars} 字符</span>
+        </footer>
+      </main>
 
       {contextMenu && (
         <FileContextMenu
