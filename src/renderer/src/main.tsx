@@ -4,6 +4,7 @@ import App from './App'
 import './styles/fonts.css'
 import './styles/claude-tokens.css'
 import './styles/app.css'
+import './styles/liquid-glass.css'
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

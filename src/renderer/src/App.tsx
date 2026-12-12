@@ -16,6 +16,7 @@ import {
   FileDown,
   FileImage,
   FilePlus2,
+  FileText,
   FolderOpen,
   FolderPlus,
   Keyboard,
@@ -183,6 +184,14 @@ function isInsideOrEqual(childPath: string, parentPath: string): boolean {
 
 const initialTabs: EditorTab[] = []
 
+// Keep the glint local to the hovered control, outside React render state.
+function moveGlint(event: ReactMouseEvent<HTMLDivElement>): void {
+  const element = event.currentTarget
+  const bounds = element.getBoundingClientRect()
+  element.style.setProperty('--glint-x', (event.clientX - bounds.left) + 'px')
+  element.style.setProperty('--glint-y', (event.clientY - bounds.top) + 'px')
+}
+
 export default function App() {
   const [tabs, setTabs] = useState<EditorTab[]>(initialTabs)
   const [activeTabId, setActiveTabId] = useState(initialTabs[0]?.id ?? '')
@@ -239,7 +248,7 @@ export default function App() {
   const currentSearchRangesRef = useRef<Range[]>([])
   const nextId = useRef(3)
   const stateSaveTimerRef = useRef<number | null>(null)
-  // macOS uses the native title bar and first-version topbar layout;
+  // macOS uses the native title bar;
   // Windows/Linux use a hidden title bar and custom WindowControls.
   const isMac = window.mdwriter?.platform === 'darwin'
 
@@ -1584,6 +1593,7 @@ export default function App() {
             {tab.id === firstTabId && (
               <span className="tab-strip-edge start" ref={tabStripStartRef} aria-hidden="true" />
             )}
+            <FileText size={14} aria-hidden="true" />
             <span>{tab.title}</span>
             {tab.dirty && <span className="tab-dirty-dot" aria-label="未保存" />}
             <button
@@ -1607,7 +1617,7 @@ export default function App() {
   )
 
   const topActions = (
-    <div className="top-actions">
+    <div className="top-actions" onPointerMove={moveGlint}>
       <button
         className="icon-button"
         type="button"
@@ -1682,8 +1692,9 @@ export default function App() {
   )
 
   const modeSwitch = (
-    <div className="mode-switch" role="group" aria-label="编辑模式">
+    <div className="mode-switch" onPointerMove={moveGlint} role="group" aria-label="编辑模式">
       <button
+        aria-pressed={mode === 'source'}
         className={`mode-button${mode === 'source' ? ' active' : ''}`}
         type="button"
         onClick={() => setMode('source')}
@@ -1692,6 +1703,7 @@ export default function App() {
         <span>源码</span>
       </button>
       <button
+        aria-pressed={mode === 'split'}
         className={`mode-button${mode === 'split' ? ' active' : ''}`}
         type="button"
         onClick={() => setMode('split')}
@@ -1700,6 +1712,7 @@ export default function App() {
         <span>分栏</span>
       </button>
       <button
+        aria-pressed={mode === 'preview'}
         className={`mode-button${mode === 'preview' ? ' active' : ''}`}
         type="button"
         onClick={() => setMode('preview')}
@@ -1718,19 +1731,12 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <img className="brand-mark" src={appIcon} alt="MDWriter" />
-          <div>
-            <div className="brand-name">MDWriter</div>
-            <div className="brand-sub">local markdown</div>
-          </div>
+          <div className="brand-name">MDWriter</div>
         </div>
-        {isMac ? (
-          <span className="topbar-spacer" />
-        ) : (
-          <>
-            <span className="topbar-spacer" />
-            <WindowControls maximized={maximized} />
-          </>
-        )}
+        {tabStrip}
+        <span className="topbar-spacer" />
+        {topActions}
+        {!isMac && <WindowControls maximized={maximized} />}
       </header>
 
       {sidebarCollapsed ? (
@@ -1750,6 +1756,7 @@ export default function App() {
           <div className="sidebar-controls">
             <div className="sidebar-mode-switch" role="group" aria-label="侧边栏模式">
               <button
+                aria-pressed={sidebarMode === 'files'}
                 className={`sidebar-mode-button${sidebarMode === 'files' ? ' active' : ''}`}
                 type="button"
                 onClick={() => setSidebarMode('files')}
@@ -1758,6 +1765,7 @@ export default function App() {
                 <span>文件</span>
               </button>
               <button
+                aria-pressed={sidebarMode === 'outline'}
                 className={`sidebar-mode-button${sidebarMode === 'outline' ? ' active' : ''}`}
                 type="button"
                 onClick={() => setSidebarMode('outline')}
@@ -1917,12 +1925,6 @@ export default function App() {
       )}
 
       <main className="workspace">
-        <div className="toolbar">
-          {modeSwitch}
-          {tabStrip}
-          {topActions}
-        </div>
-
         <div className="editor-area" ref={editorAreaRef}>
           {currentSearchOpen && (
             <CurrentSearchBar
@@ -1938,7 +1940,7 @@ export default function App() {
           )}
           {!activeTab ? (
             <div className="empty-welcome">
-              <div className="empty-welcome-content">
+              <div className="empty-welcome-content" onPointerMove={moveGlint}>
                 <div className="empty-welcome-brand">
                   <img className="empty-welcome-icon" src={appIcon} alt="MDWriter" />
                 </div>
@@ -2018,6 +2020,7 @@ export default function App() {
       </main>
 
       <footer className="statusbar">
+        {modeSwitch}
         <span>{stats.words} 词</span>
         <span>{stats.chars} 字符</span>
       </footer>
