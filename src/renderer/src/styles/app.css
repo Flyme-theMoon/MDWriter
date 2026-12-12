@@ -37,10 +37,11 @@ button {
 }
 
 .app-shell {
+  --titlebar-height: 44px;
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr);
-  grid-template-rows: 54px minmax(0, 1fr) 28px;
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr) 28px;
   height: 100vh;
   min-width: 0;
   background: var(--background);
@@ -55,6 +56,7 @@ button {
   border-bottom: 1px solid var(--border);
   background: var(--background);
   -webkit-app-region: drag;
+  user-select: none;
 }
 
 .topbar-spacer {
@@ -65,7 +67,7 @@ button {
 .window-controls {
   display: flex;
   align-items: stretch;
-  height: 54px;
+  height: var(--titlebar-height);
   -webkit-app-region: no-drag;
 }
 
@@ -74,7 +76,7 @@ button {
   align-items: center;
   justify-content: center;
   width: 46px;
-  height: 54px;
+  height: var(--titlebar-height);
   border: 0;
   background: transparent;
   color: var(--muted-foreground);
@@ -92,14 +94,9 @@ button {
   color: var(--destructive-foreground);
 }
 
-/* macOS uses the default native title bar and the first-version topbar layout. */
+/* Leave room for the native traffic lights and a gap before the logo. */
 .app-shell.platform-darwin .topbar {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 3);
-  padding: 0 calc(var(--spacing) * 3);
-  background: var(--background);
-  -webkit-app-region: no-drag;
+  padding-left: 88px;
 }
 
 .brand {
@@ -500,7 +497,7 @@ button {
 
 .sidebar-resizer {
   position: absolute;
-  top: 54px;
+  top: var(--titlebar-height);
   bottom: 28px;
   left: var(--sidebar-width, 220px);
   z-index: 30;
@@ -834,6 +831,10 @@ button.file-item.active {
   min-height: 0;
 }
 
+:root:not(.dark) .editor-area {
+  --editor-scroll-thumb: var(--muted-foreground);
+}
+
 .editor-area {
   position: relative;
   flex: 1;
@@ -1151,7 +1152,7 @@ button.file-item.active {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--editor-scroll-thumb, var(--border)) transparent;
 }
 
 .editor-pane::-webkit-scrollbar,
@@ -1163,7 +1164,7 @@ button.file-item.active {
 .editor-pane::-webkit-scrollbar-thumb,
 .preview-pane::-webkit-scrollbar-thumb {
   border-radius: var(--radius-full);
-  background: var(--border);
+  background: var(--editor-scroll-thumb, var(--border));
 }
 
 .editor-pane::-webkit-scrollbar-track,
@@ -1233,7 +1234,7 @@ html.dark .source-editor {
 
 .source-editor .cm-scroller {
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--editor-scroll-thumb, var(--border)) transparent;
 }
 
 .source-editor .cm-scroller::-webkit-scrollbar {
@@ -1243,7 +1244,7 @@ html.dark .source-editor {
 
 .source-editor .cm-scroller::-webkit-scrollbar-thumb {
   border-radius: var(--radius-full);
-  background: var(--border);
+  background: var(--editor-scroll-thumb, var(--border));
 }
 
 .source-editor .cm-scroller::-webkit-scrollbar-track {
@@ -1768,7 +1769,7 @@ html.dark .milkdown-host {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--editor-scroll-thumb, var(--border)) transparent;
 }
 
 .preview-editor-wrap::-webkit-scrollbar,
@@ -1780,7 +1781,7 @@ html.dark .milkdown-host {
 .preview-editor-wrap::-webkit-scrollbar-thumb,
 .milkdown-host::-webkit-scrollbar-thumb {
   border-radius: var(--radius-full);
-  background: var(--border);
+  background: var(--editor-scroll-thumb, var(--border));
 }
 
 .preview-editor-wrap::-webkit-scrollbar-track,

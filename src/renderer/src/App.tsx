@@ -1937,7 +1937,11 @@ export default function App() {
 
       <main
         className="workspace"
-        style={{ '--panel-opacity': `${wallpaper.panel.value}%` } as CSSProperties}
+        style={{
+          '--panel-opacity': `${wallpaper.panel.value}%`,
+          '--wallpaper-image': wallpaper.url ? `url("${wallpaper.url}")` : 'none',
+          '--wallpaper-opacity': wallpaper.picture.value / 100
+        } as CSSProperties}
       >
         <div className="toolbar">
           {modeSwitch}

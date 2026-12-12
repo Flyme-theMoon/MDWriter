@@ -8,7 +8,7 @@ interface WindowControlsProps {
 export function WindowControls({
   maximized
 }: WindowControlsProps): ReactElement {
-  // Windows/Linux only. macOS keeps the default native title bar.
+  // Windows/Linux only. macOS keeps its native traffic lights.
   return (
     <div className="window-controls" role="group" aria-label="窗口控制">
       <button

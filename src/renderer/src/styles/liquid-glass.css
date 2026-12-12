@@ -30,7 +30,7 @@
 }
 
 .app-shell {
-  grid-template-rows: 54px minmax(0, 1fr);
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
   padding-bottom: 14px;
   isolation: isolate;
   background: var(--background);
@@ -97,19 +97,19 @@
 .background-picker output { color: var(--muted-foreground); }
 .background-picker [role='alert'] { color: var(--destructive); }
 
-.topbar, .app-shell.platform-darwin .topbar {
-  padding: 0 14px 0 24px;
+.topbar {
+  padding: 0 14px;
   background: transparent;
   border: 0;
   z-index: 70;
 }
 .brand {
-  gap: 9px;
+  gap: 7px;
 }
-.brand-mark { width: 34px; height: 34px; }
+.brand-mark { width: 24px; height: 24px; }
 .brand-name {
-  font: 600 18px var(--font-sans);
-  letter-spacing: -.045em;
+  font: 600 15px var(--font-sans);
+  letter-spacing: -.025em;
 }
 .tab-strip-frame[data-overflow-left] { --fade-start: 22px; }
 .tab-strip-frame[data-overflow-right] { --fade-end: 22px; }
@@ -177,7 +177,6 @@
   margin-left: 4px;
 }
 .sidebar-resizer {
-  top: 54px;
   bottom: 16px;
   width: 10px;
   border-radius: 8px;
@@ -209,10 +208,37 @@
   background: color-mix(in srgb, var(--paper-color) var(--paper-opacity), transparent);
   overflow: clip;
 }
-/* Change only the surface so text, selection and the caret stay opaque. */
-.window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
-  --paper-opacity: var(--panel-opacity);
-  backdrop-filter: blur(7px);
+/* Keep the wallpaper independent of the scrolling document. */
+.workspace:not(:has(.empty-welcome)) {
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: no-preference) {
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
+    position: relative;
+    isolation: isolate;
+    background: var(--background);
+  }
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::before,
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::before {
+    /* Match the full-window image and give the blur room beyond the clip. */
+    inset: -21px;
+    z-index: -2;
+    background: var(--wallpaper-image) center / cover fixed no-repeat;
+    opacity: var(--wallpaper-opacity);
+    filter: blur(7px);
+  }
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::after {
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--paper-color) var(--panel-opacity), transparent);
+    box-shadow: var(--bevel);
+  }
 }
 .window-wallpaper:not([hidden]) ~ .workspace .statusbar {
   background: linear-gradient(to left, var(--background), transparent 240px);
@@ -341,10 +367,6 @@
   .tab > svg { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
-    --paper-opacity: 100%;
-    backdrop-filter: none;
-  }
   .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,
       .empty-welcome-content, .background-picker, .unsaved-dialog, .file-context-menu, .export-menu-popover,
       .current-search-bar, .format-bubble) {

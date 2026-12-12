@@ -1,18 +1,9 @@
 import type { BrowserWindowConstructorOptions } from 'electron'
 
-/**
- * Window chrome options that differ by platform.
- *
- * macOS uses the default native title bar and the first-version topbar
- * layout. Windows and Linux use a hidden title bar with custom HTML window
- * controls rendered by WindowControls.
- */
 export function getPlatformWindowOptions(): Partial<BrowserWindowConstructorOptions> {
-  if (process.platform === 'darwin') {
-    return {}
-  }
-
   return {
-    titleBarStyle: 'hidden'
+    titleBarStyle: 'hidden',
+    // Center the native macOS controls in the 44px app title bar.
+    ...(process.platform === 'darwin' && { trafficLightPosition: { x: 14, y: 15 } })
   }
 }
