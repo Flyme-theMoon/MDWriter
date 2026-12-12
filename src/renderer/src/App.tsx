@@ -46,6 +46,7 @@ import {
   resolveImagePaths,
   toFileUrl
 } from './markdown/imagePaths'
+import { BackgroundPicker, useWallpaper } from './components/BackgroundPicker'
 import { AppCloseDialog } from './components/AppCloseDialog'
 import { FileDeleteDialog } from './components/FileDeleteDialog'
 
@@ -200,6 +201,7 @@ export default function App() {
   const [mode, setMode] = useState<EditorMode>('split')
   const [sidebarMode, setSidebarMode] = useState<'files' | 'outline'>('files')
   const [dark, setDark] = useState(false)
+  const wallpaper = useWallpaper()
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null)
   const [workspaces, setWorkspaces] = useState<OpenDirectoryResult[]>([])
   const workspacesRef = useRef<OpenDirectoryResult[]>([])
@@ -1679,6 +1681,7 @@ export default function App() {
       >
         <Keyboard size={16} />
       </button>
+      <BackgroundPicker {...wallpaper} />
       <button
         className="icon-button"
         type="button"
@@ -1728,6 +1731,16 @@ export default function App() {
       className={`app-shell${resizingSidebar ? ' resizing-sidebar' : ''}${isMac ? ' platform-darwin' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
       style={{ '--sidebar-width': `${sidebarCollapsed ? 36 : sidebarWidth}px` } as CSSProperties}
     >
+      {wallpaper.url && (
+        <img
+          className="window-wallpaper"
+          alt=""
+          src={wallpaper.url}
+          style={{ opacity: wallpaper.intensity / 100 }}
+          onError={(event) => { event.currentTarget.hidden = true }}
+          onLoad={(event) => { event.currentTarget.hidden = false }}
+        />
+      )}
       <header className="topbar">
         <div className="brand">
           <img className="brand-mark" src={appIcon} alt="MDWriter" />

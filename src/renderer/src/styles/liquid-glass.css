@@ -1,77 +1,100 @@
-/* Tint the chrome independently of the Markdown export theme. */
+/* Keep the original theme's paper, text and accent colors. */
 :root {
-  --background: #f6faff;
-  --foreground: #1c304c;
-  --card-foreground: #102340;
-  --muted-foreground: #465d7a;
-  --popover: #f6fbff;
-  --card: #eef5fd;
-  --muted: #e4eefb;
-  --border: #48679830;
-  --brand-100: #d5e9ff;
-  --brand-300: #74adff;
-  --brand-500: #1466ce;
-  --brand-700: #094da5;
-  --sidebar-accent: #ffffff52;
-  --glass: #f5fcff54;
-  --rim: #ffffffa8;
-  --shine: #ffffffdb;
-  --shade: #284e8a24;
-  --lens: #ffffffb0;
-  --paper: #fbfdffec;
-  --tint: linear-gradient(#ffffff1a, #ffffff1a);
-  --sky: #c6e3ff;
+  --sidebar-accent: #47301e0c;
+  --glass: #ffffff65;
+  --rim: #ffffffcc;
+  --shine: #fffffff2;
+  --shade: #34251413;
+  --lens: #ffffffca;
+  --paper: #fffefaed;
 }
 
 :root.dark {
-  --background: #121d31;
-  --foreground: #e1ebfc;
-  --card-foreground: #f3f8ff;
-  --muted-foreground: #bdcde6;
-  --popover: #202f49;
-  --card: #1f2d43;
-  --muted: #273650;
-  --border: #bdd9ff33;
-  --brand-100: #244575;
-  --brand-300: #579efa;
-  --brand-500: #89caff;
-  --brand-700: #c3e3ff;
-  --sidebar-accent: #e0edff17;
-  --glass: #101a3959;
-  --rim: #d4ebff47;
-  --shine: #ecfaff73;
-  --shade: #030c254d;
-  --lens: #a9ceff36;
-  --paper: #0f172be6;
-  --tint: linear-gradient(130deg, #132540 5%, #254c95 36%, #5b4197 65%, #183e77);
-  --primary-foreground: #09234a;
-  --sky: #111b3a;
+  --sidebar-accent: #ffffff12;
+  --glass: #33333190;
+  --rim: #ffffff24;
+  --shine: #ffffff36;
+  --shade: #08080636;
+  --lens: #ffffff1a;
+  --paper: #222220f2;
 }
 
 :root, :root.dark {
-  --sidebar-foreground: var(--foreground);
-  --popover-foreground: var(--foreground);
-  --primary: var(--brand-500);
-  --ring: var(--primary);
   --bevel: inset 0 1px 1px var(--shine), inset 0 -1px 2px var(--rim),
-    inset 2px 0 5px #fff2, inset -2px 0 4px #fff1;
-  --float: var(--bevel), 0 3px 6px var(--shade), 0 12px 32px var(--shade);
+    inset 2px 0 5px #ffffff0c, inset -2px 0 4px #ffffff08;
+  --float: var(--bevel), 0 2px 5px var(--shade), 0 10px 28px var(--shade);
   --lens-shadow: var(--bevel), 0 2px 6px var(--shade);
 }
 
 .app-shell {
   grid-template-rows: 68px minmax(0, 1fr) 72px;
-  background: var(--tint),
-    url('./tide.svg') center / 100% 100% no-repeat, var(--sky);
+  isolation: isolate;
+  background: var(--background);
 }
-.dark .app-shell {
-  background-image:
-    radial-gradient(ellipse at 7% 83%, #07d6e55c, transparent 34%),
-    radial-gradient(ellipse at 95% 14%, #ed69fe44, transparent 30%),
-    var(--tint), url('./tide.svg');
-  background-blend-mode: screen, screen, multiply, normal;
-  background-size: 100% 100%;
+
+.window-wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: -1;
 }
+
+/* Protect controls and counts even with high-contrast photos at full strength. */
+.app-shell:has(.window-wallpaper:not([hidden])) {
+  --glass: color-mix(in srgb, var(--background) 70%, transparent);
+}
+.app-shell:has(.window-wallpaper:not([hidden])) .topbar {
+  background: linear-gradient(var(--background), var(--glass) 70%, transparent);
+}
+.app-shell:has(.window-wallpaper:not([hidden])) .statusbar {
+  background: radial-gradient(ellipse 230px 70px at right center, var(--background) 36%, transparent);
+}
+
+.background-trigger { anchor-name: --background-button; }
+.background-trigger:has(+ :popover-open)::after { opacity: 0; }
+.background-picker {
+  -webkit-app-region: no-drag;
+  position: fixed;
+  position-anchor: --background-button;
+  inset: auto;
+  top: calc(anchor(bottom) + 12px);
+  right: max(14px, anchor(right));
+  margin: 0;
+  width: 240px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--rim);
+  font: 13px var(--font-sans);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--popover) 88%, transparent);
+  backdrop-filter: blur(24px);
+  box-shadow: var(--float);
+}
+.background-picker:popover-open { display: grid; gap: 14px; }
+.background-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px;
+  cursor: pointer;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--lens);
+}
+.background-picker button:hover { border-color: var(--primary); }
+.background-picker label { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.background-picker input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.background-picker output { color: var(--muted-foreground); }
+.background-picker [role='alert'] { color: var(--destructive); }
 
 .topbar, .app-shell.platform-darwin .topbar {
   padding: 0 14px 0 24px;
@@ -307,9 +330,8 @@
   .brand { flex-basis: 130px; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .app-shell, .dark .app-shell { background: var(--background); }
   .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,
-      .empty-welcome-content, .unsaved-dialog, .file-context-menu, .export-menu-popover,
+      .empty-welcome-content, .background-picker, .unsaved-dialog, .file-context-menu, .export-menu-popover,
       .current-search-bar, .format-bubble) {
     background: var(--popover);
     backdrop-filter: none;
