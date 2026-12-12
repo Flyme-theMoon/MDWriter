@@ -1,5 +1,6 @@
 /* Keep the original theme's paper, text and accent colors. */
 :root {
+  --capsule-height: 38px;
   --sidebar-accent: #47301e0c;
   --glass: #ffffff65;
   --rim: #ffffffcc;
@@ -121,7 +122,7 @@
 .tab {
   flex: none;
   padding: 6px 9px 6px 14px;
-  height: 38px;
+  height: var(--capsule-height);
   border-color: transparent;
   border-radius: 22px;
   color: var(--foreground);
@@ -149,7 +150,7 @@
   box-shadow: var(--float);
   border-radius: 26px;
 }
-.top-actions { padding: 3px; gap: 2px; }
+.top-actions { padding: 1px 3px; gap: 2px; }
 .top-actions, .empty-welcome-content { position: relative; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   :is(.mode-switch, .top-actions, .empty-welcome-content):hover::after {
@@ -184,6 +185,7 @@
 .sidebar-controls { padding: 14px 10px; background: transparent; gap: 4px; }
 .sidebar-scroll { padding-inline: 10px; }
 .sidebar-mode-switch {
+  height: var(--capsule-height);
   border-radius: 22px;
   background: var(--shade);
 }
@@ -219,10 +221,11 @@
   z-index: 70;
   flex: none;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   background: var(--glass);
 }
 .toolbar .top-actions, .toolbar .mode-switch {
+  height: var(--capsule-height);
   box-shadow: var(--lens-shadow);
 }
 .editor-pane, .markdown-preview, .milkdown, .preview-editor-wrap,
@@ -274,9 +277,9 @@
 .mode-switch {
   position: relative;
   flex: none;
-  padding: 5px;
+  padding: 2px 5px;
 }
-.mode-button { min-height: 30px; font-size: 12px; padding-inline: 8px; }
+.mode-button { min-height: 32px; font-size: 12px; padding-inline: 8px; }
 .mode-switch, .sidebar-mode-switch {
   display: grid;
   grid-auto-flow: column;
@@ -306,7 +309,7 @@
   box-shadow: var(--lens-shadow);
   pointer-events: none;
 }
-.mode-switch::before { inset: 5px auto 5px 5px; width: calc((100% - 10px) / 3); }
+.mode-switch::before { inset: 2px auto 2px 5px; width: calc((100% - 10px) / 3); }
 .sidebar-mode-switch::before { inset: 3px auto 3px 3px; width: calc((100% - 6px) / 2); }
 :is(.mode-switch, .sidebar-mode-switch):has(:nth-child(2).active)::before { translate: 100%; }
 .mode-switch:has(:nth-child(3).active)::before { translate: 200%; }
