@@ -382,6 +382,17 @@ export function registerIpcHandlers(): void {
     closePromptActive = false
   })
 
+  if (process.platform === 'darwin') {
+    ipcMain.on('window:material', (event, theme: unknown) => {
+      if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return
+      if (theme !== 'light' && theme !== 'dark' && theme !== 'off') return
+
+      // Match AppKit to the editor theme only while its material is visible.
+      nativeTheme.themeSource = theme === 'off' ? 'system' : theme
+      mainWindow.setVibrancy(theme === 'off' ? null : 'sidebar')
+    })
+  }
+
   ipcMain.on('window:minimize', () => {
     BrowserWindow.getAllWindows()[0]?.minimize()
   })

@@ -75,6 +75,7 @@ declare global {
       generatePdfBuffer: (payload: GeneratePdfBufferPayload) => Promise<GeneratePdfBufferResult>
       savePngPage: (payload: SavePngPagePayload) => Promise<SavePngPageResult>
       removeExportFiles: (paths: string[]) => Promise<void>
+      setWindowMaterial: (theme: 'light' | 'dark' | 'off') => void
       minimizeWindow: () => void
       maximizeWindow: () => void
       closeWindow: () => void

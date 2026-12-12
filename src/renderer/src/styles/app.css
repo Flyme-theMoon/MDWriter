@@ -285,30 +285,6 @@ button {
   opacity: 0.42;
 }
 
-.icon-button::after {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  z-index: 30;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--foreground);
-  color: var(--background);
-  content: attr(data-tooltip);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  line-height: 1;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity 0.14s ease;
-  white-space: nowrap;
-}
-
-.icon-button:hover::after {
-  opacity: 1;
-}
-
 .export-menu {
   position: relative;
   display: inline-flex;
@@ -317,10 +293,6 @@ button {
 .export-menu-trigger {
   gap: 2px;
   width: 40px;
-}
-
-.export-menu-trigger[aria-expanded='true']::after {
-  opacity: 0;
 }
 
 .export-menu-popover {
@@ -450,32 +422,6 @@ button {
   background: var(--sidebar-accent);
   border-color: var(--border);
   color: var(--foreground);
-}
-
-.sidebar-collapse-button::after,
-.sidebar-expand-button::after {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  z-index: 30;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--foreground);
-  color: var(--background);
-  content: attr(data-tooltip);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  line-height: 1;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity 0.14s ease;
-  white-space: nowrap;
-}
-
-.sidebar-collapse-button:hover::after,
-.sidebar-expand-button:hover::after {
-  opacity: 1;
 }
 
 .sidebar-rail {
@@ -1975,30 +1921,6 @@ html.dark .milkdown-host {
   color: var(--primary);
 }
 
-.format-bubble button::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--popover);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  line-height: 1.2;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.1s ease;
-}
-
-.format-bubble button:hover::after {
-  opacity: 1;
-}
-
 .format-bubble-separator {
   width: 1px;
   height: 16px;
@@ -2381,16 +2303,6 @@ html.dark .milkdown-host {
 
 .lightbox-close:hover {
   background: rgba(255, 255, 255, 0.16);
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  .export-menu-popover,
-  .file-context-menu,
-  .current-search-bar,
-  .format-bubble {
-    background-color: color-mix(in srgb, var(--popover) 84%, transparent);
-    backdrop-filter: blur(7px);
-  }
 }
 
 @media (max-width: 900px) {

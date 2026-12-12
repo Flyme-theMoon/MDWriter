@@ -124,6 +124,9 @@ const api = {
     ipcRenderer.invoke('png:save-page', payload),
   removeExportFiles: (paths: string[]): Promise<void> =>
     ipcRenderer.invoke('png:remove-files', paths),
+  setWindowMaterial: (theme: 'light' | 'dark' | 'off'): void => {
+    ipcRenderer.send('window:material', theme)
+  },
   minimizeWindow: (): void => {
     ipcRenderer.send('window:minimize')
   },

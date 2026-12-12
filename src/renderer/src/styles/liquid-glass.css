@@ -9,6 +9,9 @@
   --lens: #ffffffca;
   --paper-color: #fffefa;
   --paper-opacity: 93%;
+  /* Let color and soft outlines survive the light editor's paper tint. */
+  --floating-glass: rgb(255 255 255 / 40%);
+  --floating-blur: blur(12px) saturate(155%) contrast(88%);
 }
 
 :root.dark {
@@ -20,6 +23,8 @@
   --lens: #ffffff1a;
   --paper-color: #222220;
   --paper-opacity: 95%;
+  --floating-glass: color-mix(in srgb, var(--popover) 82%, transparent);
+  --floating-blur: blur(26px) saturate(115%);
 }
 
 :root, :root.dark {
@@ -27,6 +32,9 @@
     inset 2px 0 5px #ffffff0c, inset -2px 0 4px #ffffff08;
   --float: var(--bevel), 0 2px 5px var(--shade), 0 10px 28px var(--shade);
   --lens-shadow: var(--bevel), 0 2px 6px var(--shade);
+  --soft-line: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --control-hover: color-mix(in srgb, var(--primary) 13%, transparent);
+  --popup-filter: var(--floating-blur);
 }
 
 .app-shell {
@@ -36,26 +44,66 @@
   background: var(--background);
 }
 
-.window-wallpaper {
+/* Expose the native macOS material through the window chrome. Only the
+   stationary paper tint sits behind the document, never a backdrop filter. */
+@media (prefers-reduced-transparency: no-preference) {
+  body:has(#root > .app-shell[data-vibrancy]) { background: transparent; }
+  /* A translucent Electron window can composite sharp text through the
+     blurred copy. Raise only that copy's alpha after the blur. */
+  :root:not(.dark) .app-shell[data-vibrancy] {
+    --popup-filter: var(--floating-blur) url("#mdwriter-frosted-alpha");
+  }
+  .app-shell[data-vibrancy] {
+    background: color-mix(in srgb, var(--background) 12%, transparent);
+    --glass: color-mix(in srgb, var(--background) 36%, transparent);
+  }
+  .app-shell[data-vibrancy] :is(.sidebar, .sidebar-rail, .workspace) {
+    backdrop-filter: none;
+  }
+  .app-shell[data-vibrancy] .workspace,
+  .app-shell:has(.window-wallpaper:not([hidden])) .workspace {
+    background: color-mix(in srgb, var(--paper-color) var(--panel-opacity), transparent);
+  }
+}
+
+.wallpaper-layer {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  isolation: isolate;
+  overflow: clip;
   pointer-events: none;
   z-index: -1;
 }
+.window-wallpaper {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Blur only the stationary image. Backdrop blur mirrors its edges, keeping
+   the crop fixed as the radius changes without sampling the document. */
+.wallpaper-layer:has(.window-wallpaper:not([hidden]))::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(var(--wallpaper-blur));
+}
 
-/* Protect controls even with high-contrast photos at full strength. */
+/* Keep the wallpaper continuous through the title bar. Only the title and
+   non-native window controls need contrast over high-opacity photos. */
 .app-shell:has(.window-wallpaper:not([hidden])) {
   --glass: color-mix(in srgb, var(--background) 70%, transparent);
 }
-.app-shell:has(.window-wallpaper:not([hidden])) .topbar {
-  background: linear-gradient(var(--background), var(--glass) 70%, transparent);
+.app-shell:has(.window-wallpaper:not([hidden])) :is(.brand, .window-controls) {
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: var(--bevel);
+  backdrop-filter: var(--floating-blur);
+}
+.app-shell:has(.window-wallpaper:not([hidden])) .brand {
+  padding: 3px 12px 3px 4px;
 }
 
 .background-trigger { anchor-name: --background-button; }
-.background-trigger:has(+ :popover-open)::after { opacity: 0; }
 .background-picker {
   -webkit-app-region: no-drag;
   position: fixed;
@@ -65,16 +113,15 @@
   right: max(14px, anchor(right));
   margin: 0;
   width: 240px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
   padding: 16px;
-  border-radius: 20px;
-  border: 1px solid var(--rim);
   font: 13px var(--font-sans);
   color: var(--foreground);
-  background: color-mix(in srgb, var(--popover) 88%, transparent);
-  backdrop-filter: blur(24px);
-  box-shadow: var(--float);
 }
 .background-picker:popover-open { display: grid; gap: 14px; }
+.background-image-actions { display: flex; gap: 8px; }
+.background-image-actions button { flex: 1; white-space: nowrap; }
 .background-picker button {
   display: flex;
   align-items: center;
@@ -82,11 +129,7 @@
   gap: 8px;
   padding: 9px;
   cursor: pointer;
-  border-radius: 18px;
-  border: 1px solid var(--border);
-  background: var(--lens);
 }
-.background-picker button:hover { border-color: var(--primary); }
 .background-picker label { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .background-picker input[type='range'] {
   grid-column: 1 / -1;
@@ -94,6 +137,28 @@
   margin: 0;
   accent-color: var(--primary);
 }
+.system-background-toggle { align-items: center; }
+.system-background-toggle input {
+  appearance: none;
+  margin: 0;
+  width: 32px;
+  height: 19px;
+  border-radius: 12px;
+  background: var(--border);
+  cursor: pointer;
+}
+.system-background-toggle input::before {
+  content: '';
+  display: block;
+  margin: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.system-background-toggle input:checked { background: var(--primary); }
+.system-background-toggle input:checked::before { transform: translateX(13px); }
 .background-picker output { color: var(--muted-foreground); }
 .background-picker [role='alert'] { color: var(--destructive); }
 
@@ -150,7 +215,24 @@
   box-shadow: var(--float);
   border-radius: 26px;
 }
-.top-actions { padding: 1px 3px; gap: 2px; }
+/* Keep the export menu and tooltips free to sample the document beneath them. */
+.top-actions {
+  padding: 1px 3px;
+  gap: 2px;
+  isolation: isolate;
+  background: transparent;
+  backdrop-filter: none;
+}
+.top-actions::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(145%);
+  pointer-events: none;
+}
 .top-actions, .empty-welcome-content { position: relative; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   :is(.mode-switch, .top-actions, .empty-welcome-content):hover::after {
@@ -208,40 +290,10 @@
   background: color-mix(in srgb, var(--paper-color) var(--paper-opacity), transparent);
   overflow: clip;
 }
-/* Keep the wallpaper independent of the scrolling document. */
-.workspace:not(:has(.empty-welcome)) {
+/* The stationary image is already blurred beneath the entire window. */
+.workspace:not(:has(.empty-welcome)),
+.app-shell:has(.window-wallpaper:not([hidden])) .workspace {
   backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: no-preference) {
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
-    position: relative;
-    isolation: isolate;
-    background: var(--background);
-  }
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::before,
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-  }
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::before {
-    /* Match the full-window image and give the blur room beyond the clip. */
-    inset: -21px;
-    z-index: -2;
-    background: var(--wallpaper-image) center / cover fixed no-repeat;
-    opacity: var(--wallpaper-opacity);
-    filter: blur(7px);
-  }
-  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome))::after {
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: color-mix(in srgb, var(--paper-color) var(--panel-opacity), transparent);
-    box-shadow: var(--bevel);
-  }
-}
-.window-wallpaper:not([hidden]) ~ .workspace .statusbar {
-  background: linear-gradient(to left, var(--background), transparent 240px);
 }
 .toolbar {
   z-index: 70;
@@ -284,14 +336,20 @@
   box-shadow: var(--float);
   backdrop-filter: blur(22px);
 }
-.empty-welcome-button {
-  background: var(--lens);
-  border-color: var(--rim);
-  box-shadow: var(--lens-shadow);
-  border-radius: 22px;
-}
 
+/* Fade the scrolling content into the paper, leaving the search UI and
+   status text untouched. The shortest end padding (CodeMirror) is 26px. */
+.editor-area > :is(.source-editor, .split-view, .preview-editor-wrap) {
+  mask-image: linear-gradient(to bottom, black calc(100% - 26px),
+    rgb(0 0 0 / 70%) calc(100% - 14px), transparent);
+}
+/* Keep the caret visible when an editor scrolls the current line into view. */
+.editor-area > :is(.source-editor, .split-view, .preview-editor-wrap):focus-within {
+  mask-image: linear-gradient(to bottom, black calc(100% - 14px), rgb(0 0 0 / 35%));
+}
 .statusbar {
+  position: relative;
+  isolation: isolate;
   flex: 0 0 28px;
   justify-content: flex-end;
   padding: 0 22px 4px;
@@ -299,6 +357,18 @@
   border: 0;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+}
+.app-shell:has(.window-wallpaper:not([hidden])) .statusbar {
+  color: var(--foreground);
+}
+.app-shell:has(.window-wallpaper:not([hidden])) .statusbar::before {
+  content: '';
+  position: absolute;
+  inset: -26px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 300px 54px at right bottom,
+    color-mix(in srgb, var(--background) 65%, transparent) 30%, transparent);
 }
 .mode-switch {
   position: relative;
@@ -346,16 +416,144 @@
   :is(.mode-switch, .sidebar-mode-switch):active::before { scale: 1.07 .93; }
 }
 
-.unsaved-dialog-backdrop { background: #091c4136; backdrop-filter: blur(6px); }
-.unsaved-dialog, .export-menu-popover, .file-context-menu, .current-search-bar, .format-bubble {
+/* Only the floating surface should refract the document. Keep the shortcut
+   reference clear of any full-window tint, even with native vibrancy. */
+.unsaved-dialog-backdrop { background: rgb(0 0 0 / 14%); }
+.unsaved-dialog-backdrop:has(.shortcut-dialog) { background: transparent; }
+.unsaved-dialog, .background-picker, .export-menu-popover, .file-context-menu,
+.current-search-bar, .format-bubble, .table-toolbar, .copy-success-toast,
+.milkdown .milkdown-code-block .language-picker {
   border: 1px solid var(--rim);
   border-radius: 17px;
-  background: color-mix(in srgb, var(--popover) 78%, transparent);
-  box-shadow: var(--float);
-  backdrop-filter: blur(24px) saturate(150%);
+  background: var(--floating-glass);
+  box-shadow: var(--float), 0 0 0 1px var(--soft-line);
+  backdrop-filter: var(--popup-filter);
 }
-.unsaved-dialog { padding: 24px; border-radius: 26px; }
-.dialog-button, .dialog-icon-button { border-radius: 18px; }
+.background-picker { border-radius: 20px; }
+.unsaved-dialog {
+  padding: 22px;
+  border-radius: 26px;
+  box-shadow: var(--float), 0 12px 50px rgb(0 0 0 / 16%), 0 0 0 1px var(--soft-line);
+}
+.unsaved-dialog-header h2 { font: 600 17px var(--font-sans); }
+.unsaved-dialog-header h2 svg { color: var(--primary); }
+.unsaved-dialog p.delete-dialog-warning { color: var(--destructive); }
+.shortcut-dialog .unsaved-dialog-header { margin: 0 2px 14px; }
+.shortcut-list { gap: 16px; overscroll-behavior: contain; }
+.shortcut-group { gap: 0; }
+.shortcut-group-title {
+  padding: 0 10px 5px;
+  color: var(--brand-700);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+.shortcut-row, .app-close-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.shortcut-row + .shortcut-row, .app-close-item + .app-close-item {
+  border-top: 1px solid var(--soft-line);
+}
+.shortcut-row { padding: 6px 10px; }
+.shortcut-label { font-size: 13px; }
+.shortcut-row kbd {
+  min-width: 0;
+  background: var(--lens);
+  border: 1px solid var(--soft-line);
+  border-radius: 8px;
+  box-shadow: var(--bevel), 0 1px 1px var(--shade);
+}
+.app-close-list, .global-search-field, .new-entry-row input {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--popover) 50%, transparent);
+  border-color: var(--soft-line);
+}
+.global-search-field:focus-within, .new-entry-row input:focus { border-color: var(--ring); }
+.image-lightbox { background: rgb(0 0 0 / 64%); }
+.lightbox-close { border-radius: 50%; box-shadow: var(--bevel); }
+
+/* Use one finish for raised buttons, keeping primary and destructive actions distinct. */
+.background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button {
+  border-radius: 20px;
+  border: 1px solid var(--soft-line);
+  background: var(--lens);
+  box-shadow: var(--lens-shadow);
+}
+.dialog-icon-button { width: 32px; }
+.dialog-button.primary { background: var(--primary); box-shadow: inset 0 1px #fff4, 0 2px 5px var(--shade); }
+.dialog-button.danger { background: color-mix(in srgb, var(--destructive) 9%, transparent); }
+:is(.background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button):hover:not(:disabled) {
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+  box-shadow: var(--bevel), 0 3px 9px var(--shade);
+}
+:is(.background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button):active:not(:disabled) {
+  box-shadow: inset 0 1px 4px var(--shade);
+}
+.dialog-button.danger:hover { background: color-mix(in srgb, var(--destructive) 16%, transparent); }
+.background-picker button:disabled { cursor: default; opacity: .5; }
+.export-menu-popover button, .file-context-item, .table-toolbar button, .format-bubble button,
+.current-search-button, .global-search-back, .file-action-button, .sidebar-collapse-button,
+.sidebar-expand-button, .milkdown-diagram-back,
+.milkdown .milkdown-code-block :is(.language-button, .copy-button, .preview-toggle-button, .language-list-item) {
+  border-radius: 12px;
+}
+.milkdown .milkdown-code-block .search-box { background: transparent; border-color: var(--soft-line); }
+.milkdown .milkdown-code-block .language-list-item:is(:hover, [aria-selected='true']) {
+  background: var(--control-hover);
+  color: var(--brand-700);
+}
+:is(.export-menu-popover button, .file-context-item, .table-toolbar button, .format-bubble button,
+  .current-search-button, .global-search-back, .file-action-button, .sidebar-collapse-button,
+  .sidebar-expand-button, .icon-button):hover:not(:disabled),
+.export-menu-trigger[aria-expanded='true'], .background-trigger:has(+ :popover-open) {
+  background: var(--control-hover);
+  color: var(--brand-700);
+  border-color: transparent;
+}
+.file-context-item.danger:hover:not(:disabled) {
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+}
+:is(.top-actions, .sidebar, .sidebar-rail, .unsaved-dialog, .file-context-menu,
+  .table-toolbar, .format-bubble, .current-search-bar, .background-picker) button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Tooltips need a denser tint where their parent is itself a backdrop root. */
+button[data-tooltip] { position: relative; }
+button[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 5px 9px;
+  border: 1px solid var(--soft-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--popover) 60%, var(--floating-glass));
+  color: var(--foreground);
+  font: 500 11px/1.3 var(--font-sans);
+  white-space: nowrap;
+  box-shadow: var(--lens-shadow);
+  pointer-events: none;
+  visibility: hidden;
+}
+button[data-tooltip]:hover:not(:disabled, [aria-expanded='true'], :has(+ :popover-open))::after {
+  visibility: visible;
+  transition: visibility 0s .3s;
+  backdrop-filter: var(--popup-filter);
+}
+:is(.format-bubble, .table-toolbar) button::after { top: auto; bottom: calc(100% + 6px); }
+button.sidebar-collapse-button::after, .file-action-button:not(:first-child)::after,
+.top-actions > .icon-button:last-child::after {
+  left: auto;
+  right: -4px;
+  transform: none;
+}
+button.sidebar-expand-button::after { left: 0; transform: none; }
 
 @container (width < 680px) {
   .toolbar { gap: 6px; padding-inline: 8px; }
@@ -367,9 +565,14 @@
   .tab > svg { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,
-      .empty-welcome-content, .background-picker, .unsaved-dialog, .file-context-menu, .export-menu-popover,
-      .current-search-bar, .format-bubble) {
+  :root, :root.dark {
+    --floating-glass: var(--popover);
+    --floating-blur: none;
+  }
+  .app-shell:has(.window-wallpaper:not([hidden])) { --glass: var(--popover); }
+  .image-lightbox { background: #181818; backdrop-filter: none; }
+  .app-shell :is(.sidebar, .workspace, .mode-switch, .sidebar-rail, .empty-welcome-content),
+  .top-actions::before {
     background: var(--popover);
     backdrop-filter: none;
   }

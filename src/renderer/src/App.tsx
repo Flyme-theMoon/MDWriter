@@ -286,6 +286,12 @@ export default function App() {
   })
 
   useEffect(() => {
+    if (!isMac || !hydrated) return
+    const theme = dark ? 'dark' : 'light'
+    window.mdwriter?.setWindowMaterial(wallpaper.systemBackground ? theme : 'off')
+  }, [isMac, hydrated, dark, wallpaper.systemBackground])
+
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
 
@@ -1728,18 +1734,26 @@ export default function App() {
 
   return (
     <div
+      data-vibrancy={wallpaper.systemBackground || undefined}
       className={`app-shell${resizingSidebar ? ' resizing-sidebar' : ''}${isMac ? ' platform-darwin' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
       style={{ '--sidebar-width': `${sidebarCollapsed ? 36 : sidebarWidth}px` } as CSSProperties}
     >
       {wallpaper.url && (
-        <img
-          className="window-wallpaper"
-          alt=""
-          src={wallpaper.url}
-          style={{ opacity: wallpaper.picture.value / 100 }}
-          onError={(event) => { event.currentTarget.hidden = true }}
-          onLoad={(event) => { event.currentTarget.hidden = false }}
-        />
+        <div
+          className="wallpaper-layer"
+          style={{
+            opacity: wallpaper.picture.value / 100,
+            '--wallpaper-blur': `${wallpaper.blur.value}px`
+          } as CSSProperties}
+        >
+          <img
+            className="window-wallpaper"
+            alt=""
+            src={wallpaper.url}
+            onError={(event) => { event.currentTarget.hidden = true }}
+            onLoad={(event) => { event.currentTarget.hidden = false }}
+          />
+        </div>
       )}
       <header className="topbar">
         <div className="brand">
@@ -1937,11 +1951,7 @@ export default function App() {
 
       <main
         className="workspace"
-        style={{
-          '--panel-opacity': `${wallpaper.panel.value}%`,
-          '--wallpaper-image': wallpaper.url ? `url("${wallpaper.url}")` : 'none',
-          '--wallpaper-opacity': wallpaper.picture.value / 100
-        } as CSSProperties}
+        style={{ '--panel-opacity': `${wallpaper.panel.value}%` } as CSSProperties}
       >
         <div className="toolbar">
           {modeSwitch}

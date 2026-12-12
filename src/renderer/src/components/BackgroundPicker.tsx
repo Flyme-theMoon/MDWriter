@@ -44,11 +44,11 @@ async function prepareWallpaper(file: File): Promise<Blob> {
   }
 }
 
-function useOpacity(key: string, initial: number, min: number, onError: (message: string) => void) {
+function useSlider(key: string, initial: number, min: number, max: number, onError: (message: string) => void) {
   const [value, setValue] = useState(() => {
     try {
       const saved = Number(localStorage.getItem(key) ?? initial)
-      return saved >= min && saved <= 100 ? saved : initial
+      return saved >= min && saved <= max ? saved : initial
     } catch {
       return initial
     }
@@ -59,20 +59,42 @@ function useOpacity(key: string, initial: number, min: number, onError: (message
     try {
       localStorage.setItem(key, String(next))
     } catch {
-      onError('本次调整已生效，但无法保存不透明度。')
+      onError('本次调整已生效，但无法保存背景偏好。')
     }
   }
 
-  return { value, min, adjust, reset: () => adjust(initial) }
+  return { value, min, max, adjust, reset: () => adjust(initial) }
 }
+
+const systemBackgroundKey = 'mdwriter-macos-vibrancy'
+const reducedTransparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
 
 export function useWallpaper() {
   const [image, setImage] = useState<Blob | null>(null)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
-  const picture = useOpacity('mdwriter-wallpaper-intensity', 35, 1, setError)
-  const panel = useOpacity('mdwriter-panel-opacity', 65, 0, setError)
+  const isMac = window.mdwriter?.platform === 'darwin'
+  const [reduceTransparency, setReduceTransparency] = useState(reducedTransparency.matches)
+  useEffect(() => {
+    const update = () => setReduceTransparency(reducedTransparency.matches)
+    reducedTransparency.addEventListener('change', update)
+    return () => reducedTransparency.removeEventListener('change', update)
+  }, [])
+
+  const [preferSystem, setPreferSystem] = useState(() => {
+    if (!isMac) return false
+    try {
+      return localStorage.getItem(systemBackgroundKey) !== 'off'
+    } catch {
+      return true
+    }
+  })
+  const systemBackground = preferSystem && !reduceTransparency
+  const systemPanel = useSlider('mdwriter-macos-panel-opacity', 78, 50, 100, setError)
+  const picture = useSlider('mdwriter-wallpaper-intensity', 35, 1, 100, setError)
+  const blur = useSlider('mdwriter-wallpaper-blur', 12, 0, 40, setError)
+  const panel = useSlider('mdwriter-panel-opacity', 65, 0, 100, setError)
 
   useEffect(() => {
     let cancelled = false
@@ -89,28 +111,72 @@ export function useWallpaper() {
     return () => { if (src) URL.revokeObjectURL(src) }
   }, [image])
 
-  async function change(file: File | null): Promise<void> {
+  async function change(file: File | null, resetSettings = false): Promise<void> {
     setBusy(true)
     setError('')
     try {
       const next = file ? await prepareWallpaper(file) : null
       await wallpaperStore(next)
       setImage(next)
-      if (!next) {
+      if (resetSettings) {
+        if (isMac) toggleSystemBackground(true)
         picture.reset()
+        blur.reset()
         panel.reset()
+        if (isMac) systemPanel.reset()
       }
     } catch {
-      setError(file ? '无法应用图片，请选择有效的 JPG、PNG 或 WebP。' : '恢复失败，请重试。')
+      setError(file ? '无法应用图片，请选择有效的 JPG、PNG 或 WebP。' : '无法清除背景图片，请重试。')
     } finally {
       setBusy(false)
     }
   }
 
-  return { url, picture, panel, change, busy, error }
+  function toggleSystemBackground(enabled: boolean): void {
+    setPreferSystem(enabled)
+    setError('')
+    try {
+      localStorage.setItem(systemBackgroundKey, enabled ? 'on' : 'off')
+    } catch {
+      setError('本次切换已生效，但无法保存背景偏好。')
+    }
+  }
+
+  return {
+    url, picture, blur,
+    panel: systemBackground ? systemPanel : panel,
+    change, reset: () => change(null, true), busy, error, systemBackground, reduceTransparency,
+    toggleSystemBackground: isMac ? toggleSystemBackground : undefined
+  }
 }
 
-export function BackgroundPicker({ url, picture, panel, change, busy, error }: ReturnType<typeof useWallpaper>) {
+function BackgroundSlider({ label, control, unit = '%', disabled }: {
+  label: string
+  control: ReturnType<typeof useSlider>
+  unit?: '%' | 'px'
+  disabled: boolean
+}) {
+  return (
+    <label>
+      <span>{label}</span>
+      <output>{control.value}{unit}</output>
+      <input
+        aria-label={label}
+        aria-valuetext={`${control.value}${unit}`}
+        type="range"
+        min={control.min}
+        max={control.max}
+        value={control.value}
+        disabled={disabled}
+        onChange={(event) => control.adjust(event.target.valueAsNumber)}
+      />
+    </label>
+  )
+}
+
+export function BackgroundPicker({
+  url, picture, blur, panel, change, reset, busy, error, systemBackground, reduceTransparency, toggleSystemBackground
+}: ReturnType<typeof useWallpaper>) {
   const input = useRef<HTMLInputElement>(null)
 
   return (
@@ -127,6 +193,21 @@ export function BackgroundPicker({ url, picture, panel, change, busy, error }: R
       </button>
       <div id="background-picker" popover="auto" role="dialog" aria-label="窗口背景" className="background-picker">
         <strong>窗口背景</strong>
+        {toggleSystemBackground && (
+          <label className="system-background-toggle">
+            macOS 系统材质
+            <input
+              type="checkbox"
+              role="switch"
+              checked={systemBackground}
+              disabled={busy || reduceTransparency}
+              onChange={(event) => toggleSystemBackground(event.target.checked)}
+            />
+          </label>
+        )}
+        {toggleSystemBackground && reduceTransparency && (
+          <small>系统已开启「降低透明度」，暂时停用系统材质。</small>
+        )}
         <input
           ref={input}
           type="file"
@@ -138,34 +219,26 @@ export function BackgroundPicker({ url, picture, panel, change, busy, error }: R
             if (file) void change(file)
           }}
         />
-        <button type="button" disabled={busy} onClick={() => input.current?.click()}>
-          <ImagePlus size={16} />{url ? '更换图片' : '选择本地图片'}
-        </button>
+        <div className="background-image-actions">
+          <button type="button" disabled={busy} onClick={() => input.current?.click()}>
+            <ImagePlus size={16} />{url ? '更换图片' : '选择本地图片'}
+          </button>
+          {url && (
+            <button type="button" disabled={busy} onClick={() => void change(null)}>移除图片</button>
+          )}
+        </div>
         {url && (
           <>
-            {[
-              { label: '图片不透明度', control: picture },
-              { label: '编辑面板不透明度', control: panel }
-            ].map(({ label, control }) => (
-              <label key={label}>
-                <span>{label}</span>
-                <output>{control.value}%</output>
-                <input
-                  aria-label={label}
-                  type="range"
-                  min={control.min}
-                  max="100"
-                  value={control.value}
-                  disabled={busy}
-                  onChange={(event) => control.adjust(event.target.valueAsNumber)}
-                />
-              </label>
-            ))}
-            <button type="button" disabled={busy} onClick={() => void change(null)}>
-              <RotateCcw size={15} />恢复默认底色
-            </button>
+            <BackgroundSlider label="图片不透明度" control={picture} disabled={busy} />
+            <BackgroundSlider label="图片模糊程度" control={blur} unit="px" disabled={busy} />
           </>
         )}
+        {(url || systemBackground) && !reduceTransparency && (
+          <BackgroundSlider label="编辑面板不透明度" control={panel} disabled={busy} />
+        )}
+        <button type="button" disabled={busy} onClick={() => void reset()}>
+          <RotateCcw size={15} />恢复默认设置
+        </button>
         {error && <span role="alert">{error}</span>}
       </div>
     </>
