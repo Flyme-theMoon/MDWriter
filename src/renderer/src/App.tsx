@@ -1736,7 +1736,7 @@ export default function App() {
           className="window-wallpaper"
           alt=""
           src={wallpaper.url}
-          style={{ opacity: wallpaper.intensity / 100 }}
+          style={{ opacity: wallpaper.picture.value / 100 }}
           onError={(event) => { event.currentTarget.hidden = true }}
           onLoad={(event) => { event.currentTarget.hidden = false }}
         />
@@ -1935,7 +1935,10 @@ export default function App() {
         />
       )}
 
-      <main className="workspace">
+      <main
+        className="workspace"
+        style={{ '--panel-opacity': `${wallpaper.panel.value}%` } as CSSProperties}
+      >
         <div className="toolbar">
           {modeSwitch}
           {tabStrip}

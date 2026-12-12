@@ -44,22 +44,35 @@ async function prepareWallpaper(file: File): Promise<Blob> {
   }
 }
 
-const intensityKey = 'mdwriter-wallpaper-intensity'
-const defaultIntensity = 35
+function useOpacity(key: string, initial: number, min: number, onError: (message: string) => void) {
+  const [value, setValue] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(key) ?? initial)
+      return saved >= min && saved <= 100 ? saved : initial
+    } catch {
+      return initial
+    }
+  })
+
+  function adjust(next: number): void {
+    setValue(next)
+    try {
+      localStorage.setItem(key, String(next))
+    } catch {
+      onError('本次调整已生效，但无法保存不透明度。')
+    }
+  }
+
+  return { value, min, adjust, reset: () => adjust(initial) }
+}
 
 export function useWallpaper() {
   const [image, setImage] = useState<Blob | null>(null)
   const [url, setUrl] = useState('')
-  const [intensity, setIntensity] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(intensityKey))
-      return saved > 0 && saved <= 100 ? saved : defaultIntensity
-    } catch {
-      return defaultIntensity
-    }
-  })
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
+  const picture = useOpacity('mdwriter-wallpaper-intensity', 35, 1, setError)
+  const panel = useOpacity('mdwriter-panel-opacity', 65, 0, setError)
 
   useEffect(() => {
     let cancelled = false
@@ -76,15 +89,6 @@ export function useWallpaper() {
     return () => { if (src) URL.revokeObjectURL(src) }
   }, [image])
 
-  function adjust(value: number): void {
-    setIntensity(value)
-    try {
-      localStorage.setItem(intensityKey, String(value))
-    } catch {
-      setError('本次调整已生效，但无法保存不透明度。')
-    }
-  }
-
   async function change(file: File | null): Promise<void> {
     setBusy(true)
     setError('')
@@ -92,7 +96,10 @@ export function useWallpaper() {
       const next = file ? await prepareWallpaper(file) : null
       await wallpaperStore(next)
       setImage(next)
-      if (!next) adjust(defaultIntensity)
+      if (!next) {
+        picture.reset()
+        panel.reset()
+      }
     } catch {
       setError(file ? '无法应用图片，请选择有效的 JPG、PNG 或 WebP。' : '恢复失败，请重试。')
     } finally {
@@ -100,10 +107,10 @@ export function useWallpaper() {
     }
   }
 
-  return { url, intensity, adjust, change, busy, error }
+  return { url, picture, panel, change, busy, error }
 }
 
-export function BackgroundPicker({ url, intensity, adjust, change, busy, error }: ReturnType<typeof useWallpaper>) {
+export function BackgroundPicker({ url, picture, panel, change, busy, error }: ReturnType<typeof useWallpaper>) {
   const input = useRef<HTMLInputElement>(null)
 
   return (
@@ -136,18 +143,24 @@ export function BackgroundPicker({ url, intensity, adjust, change, busy, error }
         </button>
         {url && (
           <>
-            <label>
-              <span>图片不透明度</span>
-              <output>{intensity}%</output>
-              <input
-                type="range"
-                min="1"
-                max="100"
-                value={intensity}
-                disabled={busy}
-                onChange={(event) => adjust(event.target.valueAsNumber)}
-              />
-            </label>
+            {[
+              { label: '图片不透明度', control: picture },
+              { label: '编辑面板不透明度', control: panel }
+            ].map(({ label, control }) => (
+              <label key={label}>
+                <span>{label}</span>
+                <output>{control.value}%</output>
+                <input
+                  aria-label={label}
+                  type="range"
+                  min={control.min}
+                  max="100"
+                  value={control.value}
+                  disabled={busy}
+                  onChange={(event) => control.adjust(event.target.valueAsNumber)}
+                />
+              </label>
+            ))}
             <button type="button" disabled={busy} onClick={() => void change(null)}>
               <RotateCcw size={15} />恢复默认底色
             </button>

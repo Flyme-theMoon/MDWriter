@@ -6,7 +6,8 @@
   --shine: #fffffff2;
   --shade: #34251413;
   --lens: #ffffffca;
-  --paper: #fffefaed;
+  --paper-color: #fffefa;
+  --paper-opacity: 93%;
 }
 
 :root.dark {
@@ -16,7 +17,8 @@
   --shine: #ffffff36;
   --shade: #08080636;
   --lens: #ffffff1a;
-  --paper: #222220f2;
+  --paper-color: #222220;
+  --paper-opacity: 95%;
 }
 
 :root, :root.dark {
@@ -202,8 +204,16 @@
 .workspace {
   margin: 0 14px 0 12px;
   container-type: inline-size;
-  background: var(--paper);
+  background: color-mix(in srgb, var(--paper-color) var(--paper-opacity), transparent);
   overflow: clip;
+}
+/* Change only the surface so text, selection and the caret stay opaque. */
+.window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
+  --paper-opacity: var(--panel-opacity);
+  backdrop-filter: blur(7px);
+}
+.window-wallpaper:not([hidden]) ~ .workspace .statusbar {
+  background: linear-gradient(to left, var(--background), transparent 240px);
 }
 .toolbar {
   z-index: 70;
@@ -328,6 +338,10 @@
   .tab > svg { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
+  .window-wallpaper:not([hidden]) ~ .workspace:not(:has(.empty-welcome)) {
+    --paper-opacity: 100%;
+    backdrop-filter: none;
+  }
   .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,
       .empty-welcome-content, .background-picker, .unsaved-dialog, .file-context-menu, .export-menu-popover,
       .current-search-bar, .format-bubble) {
