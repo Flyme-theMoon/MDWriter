@@ -27,7 +27,7 @@
 }
 
 .app-shell {
-  grid-template-rows: 68px minmax(0, 1fr) 72px;
+  grid-template-rows: 54px minmax(0, 1fr) 32px;
   isolation: isolate;
   background: var(--background);
 }
@@ -103,7 +103,6 @@
   z-index: 70;
 }
 .brand {
-  flex: 0 0 max(146px, var(--sidebar-width) - 30px);
   gap: 9px;
 }
 .brand-mark { width: 34px; height: 34px; }
@@ -111,8 +110,6 @@
   font: 600 18px var(--font-sans);
   letter-spacing: -.045em;
 }
-.topbar-spacer { flex: 1 0 44px; }
-.tab-strip-frame { flex: 0 1 auto; }
 .tab-strip-frame[data-overflow-left] { --fade-start: 22px; }
 .tab-strip-frame[data-overflow-right] { --fade-end: 22px; }
 .tab-strip-frame {
@@ -120,7 +117,6 @@
     black calc(100% - var(--fade-end, 0px)), transparent);
 }
 .tab-strip-frame::before, .tab-strip-frame::after { display: none; }
-.tab, .top-actions { -webkit-app-region: no-drag; }
 .tab-strip { padding: 6px 2px; gap: 6px; }
 .tab {
   flex: none;
@@ -182,7 +178,7 @@
   margin-left: 4px;
 }
 .sidebar-resizer {
-  top: 68px;
+  top: 54px;
   bottom: 16px;
   width: 10px;
   border-radius: 8px;
@@ -209,8 +205,19 @@
 
 .workspace {
   margin: 0 14px 0 12px;
+  container-type: inline-size;
   background: var(--paper);
   overflow: clip;
+}
+.toolbar {
+  z-index: 70;
+  flex: none;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--glass);
+}
+.toolbar .top-actions, .toolbar .mode-switch {
+  box-shadow: var(--lens-shadow);
 }
 .editor-pane, .markdown-preview, .milkdown, .preview-editor-wrap,
 .source-editor .cm-editor, .empty-welcome {
@@ -232,7 +239,7 @@
   font-weight: 600;
   letter-spacing: -.02em;
 }
-.workspace:has(.empty-welcome) { background: transparent; backdrop-filter: none; box-shadow: none; border: 0; }
+.workspace:has(.empty-welcome) { background: var(--glass); }
 .empty-welcome-title { font: 600 28px var(--font-sans); letter-spacing: -.045em; }
 .empty-welcome-content {
   padding: 44px;
@@ -251,8 +258,6 @@
 
 .statusbar {
   grid-column: 2;
-  position: relative;
-  container-type: inline-size;
   justify-content: flex-end;
   padding-right: 28px;
   background: transparent;
@@ -261,12 +266,11 @@
   font-variant-numeric: tabular-nums;
 }
 .mode-switch {
-  position: absolute;
-  left: 50%;
-  translate: -50%;
+  position: relative;
+  flex: none;
   padding: 5px;
 }
-.mode-button { min-height: 38px; font-size: 13px; padding-inline: 8px; }
+.mode-button { min-height: 30px; font-size: 12px; padding-inline: 8px; }
 .mode-switch, .sidebar-mode-switch {
   display: grid;
   grid-auto-flow: column;
@@ -318,16 +322,17 @@
 .unsaved-dialog { padding: 24px; border-radius: 26px; }
 .dialog-button, .dialog-icon-button { border-radius: 18px; }
 
-@container (width < 640px) {
-  .mode-switch { left: 14px; translate: 0; }
-}
-@media (max-width: 1100px) {
-  .statusbar { padding-right: 18px; gap: 8px; }
-  .mode-button { padding-inline: 6px; }
+@container (width < 680px) {
+  .toolbar { gap: 6px; padding-inline: 8px; }
+  .mode-button { padding-inline: 4px; }
+  .mode-button svg { display: none; }
+  .top-actions { gap: 0; }
+  .icon-button:not(.export-menu-trigger) { width: 30px; }
+  .tab { max-width: 130px; gap: 4px; padding-inline: 8px; }
+  .tab > svg { display: none; }
 }
 @media (max-width: 900px) {
   .statusbar { grid-column: 1; }
-  .brand { flex-basis: 130px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .app-shell :is(.sidebar, .workspace, .top-actions, .mode-switch, .sidebar-rail,

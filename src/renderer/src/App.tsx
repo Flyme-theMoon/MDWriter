@@ -1746,9 +1746,7 @@ export default function App() {
           <img className="brand-mark" src={appIcon} alt="MDWriter" />
           <div className="brand-name">MDWriter</div>
         </div>
-        {tabStrip}
         <span className="topbar-spacer" />
-        {topActions}
         {!isMac && <WindowControls maximized={maximized} />}
       </header>
 
@@ -1938,6 +1936,12 @@ export default function App() {
       )}
 
       <main className="workspace">
+        <div className="toolbar">
+          {modeSwitch}
+          {tabStrip}
+          {topActions}
+        </div>
+
         <div className="editor-area" ref={editorAreaRef}>
           {currentSearchOpen && (
             <CurrentSearchBar
@@ -2033,7 +2037,6 @@ export default function App() {
       </main>
 
       <footer className="statusbar">
-        {modeSwitch}
         <span>{stats.words} 词</span>
         <span>{stats.chars} 字符</span>
       </footer>
