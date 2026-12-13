@@ -8,6 +8,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
+import { GlassPopup } from '../GlassPopup'
 
 interface FileContextMenuProps {
   x: number
@@ -51,7 +52,7 @@ export function FileContextMenu({
   }
 
   return (
-    <div
+    <GlassPopup
       className="file-context-menu"
       style={{ left, top }}
       role="menu"
@@ -198,6 +199,6 @@ export function FileContextMenu({
           )}
         </>
       )}
-    </div>
+    </GlassPopup>
   )
 }

@@ -51,7 +51,8 @@
   /* A translucent Electron window can composite sharp text through the
      blurred copy. Raise only that copy's alpha after the blur. */
   :root:not(.dark) .app-shell[data-vibrancy] {
-    --popup-filter: var(--floating-blur) url("#mdwriter-frosted-alpha");
+    --popup-alpha: url("#mdwriter-frosted-alpha");
+    --popup-filter: var(--floating-blur) var(--popup-alpha);
   }
   .app-shell[data-vibrancy] {
     background: color-mix(in srgb, var(--background) 12%, transparent);
@@ -409,8 +410,7 @@
   :is(.mode-switch, .sidebar-mode-switch):active::before { scale: 1.07 .93; }
 }
 
-/* Only the floating surface should refract the document. Keep the shortcut
-   reference clear of any full-window tint, even with native vibrancy. */
+/* Keep the shortcut reference clear of any full-window tint, even with native vibrancy. */
 .unsaved-dialog-backdrop { background: rgb(0 0 0 / 14%); }
 .unsaved-dialog-backdrop:has(.shortcut-dialog) { background: transparent; }
 .unsaved-dialog, .background-picker, .export-menu-popover, .file-context-menu,
@@ -422,6 +422,28 @@
   box-shadow: var(--float), 0 0 0 1px var(--soft-line);
   backdrop-filter: var(--popup-filter);
 }
+
+/* Keep the filter on the backdrop so labels, icons and tooltips stay sharp. */
+@media (prefers-reduced-transparency: no-preference) {
+  [data-lens] {
+    --lens-glint: rgb(255 255 255 / 24%);
+    background: rgb(255 255 255 / 42%);
+    backdrop-filter: blur(1.6px) var(--lens-filter) saturate(125%) var(--popup-alpha,);
+    box-shadow:
+      inset 0 1px 1px var(--shine),
+      inset 0 -1px 2px var(--rim),
+      inset 1px 0 3px var(--lens-glint),
+      inset -1px 0 3px var(--lens-glint),
+      0 0 0 1px var(--soft-line),
+      0 3px 7px var(--shade),
+      0 12px 30px var(--shade);
+  }
+  :root.dark [data-lens] {
+    background: color-mix(in srgb, var(--popover) 64%, transparent);
+    --lens-glint: rgb(255 255 255 / 10%);
+  }
+}
+
 .background-picker { border-radius: 20px; }
 .unsaved-dialog {
   padding: 22px;

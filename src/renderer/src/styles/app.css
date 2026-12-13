@@ -1612,6 +1612,14 @@ html.dark .milkdown-host {
   -webkit-box-decoration-break: clone;
 }
 
+/* Inline borders and padding paint outside the line box. Reserve space
+   for Geist Mono's 1.3em height and a gap between wrapped code fragments. */
+:is(.markdown-preview, .milkdown) :is(h1, h2, h3, h4, h5, h6) code {
+  line-height: calc(1.55em + 4px);
+  padding-block: 0.06em;
+  overflow-wrap: anywhere;
+}
+
 .markdown-preview .hljs,
 .milkdown .hljs {
   color: var(--foreground);

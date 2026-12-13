@@ -99,6 +99,7 @@ import { openMarkdownLink } from '../../markdown/links'
 import { findFuzzyRanges } from '../../search/fuzzy'
 import { vscodeHighlightStyle } from '../../editor/highlightStyle'
 import { math } from '../../editor/mathPlugin'
+import { GlassPopup } from '../GlassPopup'
 import { mermaidDiagramPlugin } from './mermaidDiagramPlugin'
 import 'katex/dist/katex.min.css'
 
@@ -1246,7 +1247,7 @@ const MilkdownInstance = forwardRef<PreviewEditorHandle, PreviewEditorProps>(
         </div>
       )}
       {formatBubble && (
-        <div
+        <GlassPopup
           className="format-bubble"
           style={{ left: formatBubble.left, top: formatBubble.top }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -1331,7 +1332,7 @@ const MilkdownInstance = forwardRef<PreviewEditorHandle, PreviewEditorProps>(
               </button>
             </>
           )}
-        </div>
+        </GlassPopup>
       )}
       {tableToolbar && (
         <div
