@@ -67,8 +67,7 @@ declare global {
       setWatchedWorkspaces: (paths: string[]) => void
       onWorkspaceChanged: (callback: (path: string) => void) => void
       offWorkspaceChanged: (callback: (path: string) => void) => void
-      onBeforeClose: (callback: () => void) => void
-      offBeforeClose: (callback: () => void) => void
+      onBeforeClose: (callback: () => void) => () => void
       confirmClose: () => void
       cancelClose: () => void
       exportPdf: (payload: ExportPdfPayload) => Promise<{ canceled: boolean; path?: string }>

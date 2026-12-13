@@ -494,7 +494,9 @@ export default function App() {
     const state = buildAppState()
     const timeout = window.setTimeout(() => {
       stateSaveTimerRef.current = null
-      void window.mdwriter?.saveAppState(state)
+      void window.mdwriter?.saveAppState(state).catch((error) => {
+        console.error('Failed to save workspace state', error)
+      })
     }, 400)
     stateSaveTimerRef.current = timeout
     return () => {
@@ -1077,6 +1079,26 @@ export default function App() {
     await confirmCleanClose(++closeAttempt.current)
   }
 
+  const saveClosingState = async (state: AppState, attempt: number): Promise<boolean> => {
+    const api = window.mdwriter
+    if (!api) return false
+    if (stateSaveTimerRef.current !== null) {
+      window.clearTimeout(stateSaveTimerRef.current)
+      stateSaveTimerRef.current = null
+    }
+    try {
+      await api.saveAppState(state)
+      return attempt === closeAttempt.current
+    } catch (error) {
+      console.error('Failed to save workspace before closing', error)
+      if (attempt === closeAttempt.current) {
+        api.cancelClose()
+        window.alert('工作区状态保存失败，窗口已保留。请检查磁盘空间和写入权限后重试。')
+      }
+      return false
+    }
+  }
+
   const confirmCleanClose = async (attempt: number): Promise<void> => {
     const api = window.mdwriter
     if (!api || attempt !== closeAttempt.current) return
@@ -1085,12 +1107,7 @@ export default function App() {
       setPendingAppClose(true)
       return
     }
-    if (stateSaveTimerRef.current !== null) {
-      window.clearTimeout(stateSaveTimerRef.current)
-      stateSaveTimerRef.current = null
-    }
-    await api.saveAppState(buildAppState(current))
-    if (attempt !== closeAttempt.current) return
+    if (!await saveClosingState(buildAppState(current), attempt)) return
     if (tabsRef.current !== current) {
       setPendingAppClose(tabsRef.current.some((tab) => tab.dirty))
       api.cancelClose()
@@ -1105,10 +1122,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!window.mdwriter) return
-    const handler = () => beforeCloseRef.current()
-    window.mdwriter.onBeforeClose(handler)
-    return () => window.mdwriter?.offBeforeClose(handler)
+    return window.mdwriter?.onBeforeClose(() => beforeCloseRef.current())
   }, [])
 
   const handleAppCloseSaveAll = async (): Promise<void> => {
@@ -1137,14 +1151,7 @@ export default function App() {
     const finalActiveId = finalTabs.some((tab) => tab.id === activeTab?.id)
       ? activeTab?.id ?? ''
       : finalTabs[0]?.id ?? ''
-    if (stateSaveTimerRef.current !== null) {
-      window.clearTimeout(stateSaveTimerRef.current)
-      stateSaveTimerRef.current = null
-    }
-    await window.mdwriter.saveAppState(
-      buildAppState(finalTabs, finalActiveId)
-    )
-    if (attempt !== closeAttempt.current) return
+    if (!await saveClosingState(buildAppState(finalTabs, finalActiveId), attempt)) return
     setPendingAppClose(false)
     window.mdwriter.confirmClose()
   }

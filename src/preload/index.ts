@@ -104,11 +104,11 @@ const api = {
       workspaceChangedHandlers.delete(callback)
     }
   },
-  onBeforeClose: (callback: () => void): void => {
-    ipcRenderer.on('app:before-close', callback)
-  },
-  offBeforeClose: (callback: () => void): void => {
-    ipcRenderer.removeListener('app:before-close', callback)
+  onBeforeClose: (callback: () => void): (() => void) => {
+    // Keep the listener identity on this side of the context bridge.
+    const listener = (): void => callback()
+    ipcRenderer.on('app:before-close', listener)
+    return () => { ipcRenderer.removeListener('app:before-close', listener) }
   },
   confirmClose: (): void => {
     ipcRenderer.send('app:close-confirmed')

@@ -18,7 +18,17 @@ export async function loadAppState(): Promise<AppState | null> {
   }
 }
 
-export async function saveAppState(state: AppState): Promise<void> {
+// Autosave and shutdown share the same temporary file. Preserve write order
+// even if an earlier save fails.
+let pendingSave = Promise.resolve()
+
+export function saveAppState(state: AppState): Promise<void> {
+  const write = pendingSave.then(() => writeAppState(state))
+  pendingSave = write.catch(() => {})
+  return write
+}
+
+async function writeAppState(state: AppState): Promise<void> {
   const target = statePath()
   await mkdir(dirname(target), { recursive: true })
   const temporary = `${target}.tmp`
