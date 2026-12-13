@@ -1,10 +1,18 @@
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import type { OutlineHeading, OutlineNode } from '../../markdown/outline'
+import { useSidebarHandler } from './useSidebarHandler'
+import { useScheduledMarkdown } from '../../markdown/useScheduledMarkdown'
+import { extractOutline, buildOutlineTree, type OutlineHeading, type OutlineNode } from '../../markdown/outline'
+
+export interface OutlineState {
+  activeId: string | null
+  collapsedIds: Set<string>
+}
 
 interface OutlineTreeProps {
-  nodes: OutlineNode[]
-  activeId: string | null
+  markdown: string
+  initialState?: OutlineState
+  onStateChange: (state: OutlineState) => void
   onSelect: (heading: OutlineHeading) => void
 }
 
@@ -17,7 +25,7 @@ interface OutlineBranchProps {
   onSelect: (heading: OutlineHeading) => void
 }
 
-function OutlineBranch({
+const OutlineBranch = memo(function OutlineBranch({
   node,
   depth,
   activeId,
@@ -75,24 +83,37 @@ function OutlineBranch({
       )}
     </div>
   )
-}
+})
 
-export function OutlineTree({ nodes, activeId, onSelect }: OutlineTreeProps) {
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
-    () => new Set()
+export function OutlineTree({ markdown, initialState, onStateChange, onSelect }: OutlineTreeProps) {
+  const { snapshot, flush } = useScheduledMarkdown(markdown, 80)
+  const nodes = useMemo(() => buildOutlineTree(extractOutline(snapshot)), [snapshot])
+  const [state, setState] = useState<OutlineState>(() =>
+    initialState ?? { activeId: null, collapsedIds: new Set() }
   )
-
-  const toggle = (id: string): void => {
-    setCollapsedIds((current) => {
-      const next = new Set(current)
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
-      return next
-    })
+  const { activeId, collapsedIds } = state
+  const update = (next: OutlineState): void => {
+    setState(next)
+    onStateChange(next)
   }
+
+  const toggle = useSidebarHandler((id: string) => {
+    const next = new Set(collapsedIds)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    update({ activeId, collapsedIds: next })
+  })
+
+  const select = useSidebarHandler((heading: OutlineHeading) => {
+    if (snapshot !== markdown) {
+      flush()
+      const latest = extractOutline(markdown).find((item) => item.id === heading.id)
+      if (!latest) return
+      heading = latest
+    }
+    update({ activeId: heading.id, collapsedIds })
+    onSelect(heading)
+  })
 
   return (
     <div className="outline-tree" role="tree" aria-label="当前文档目录">

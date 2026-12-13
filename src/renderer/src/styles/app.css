@@ -442,6 +442,7 @@ button {
 }
 
 .sidebar-resizer {
+  touch-action: none;
   position: absolute;
   top: var(--titlebar-height);
   bottom: 28px;
@@ -1292,6 +1293,8 @@ html.dark .source-editor {
 }
 
 .milkdown .milkdown-code-block {
+  --code-body-min-height: 90px;
+  --code-scroll-padding: 10px;
   position: relative;
   margin: 1.25rem 0;
   border: 1px solid var(--border);
@@ -1311,11 +1314,17 @@ html.dark .source-editor {
   outline: none;
 }
 
-.milkdown .milkdown-code-block .tools {
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+/* Milkdown can render a bare pre or a placeholder with an empty toolbar.
+   Reserve the copy button's space even while CodeMirror is unmounted. */
+.milkdown .milkdown-code-block:has(> pre.milkdown-code-block-placeholder)::before {
+  content: '';
 }
 
+.milkdown .milkdown-code-block:has(> pre.milkdown-code-block-placeholder)::before,
 .milkdown .milkdown-code-block .tools {
+  box-sizing: border-box;
+  min-height: 37px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1488,7 +1497,7 @@ html.dark .source-editor {
 
 .milkdown .milkdown-code-block .codemirror-host,
 .milkdown .milkdown-code-block .codemirror-host .cm-editor {
-  min-height: 90px;
+  min-height: var(--code-body-min-height);
   background: transparent;
 }
 
@@ -1500,10 +1509,42 @@ html.dark .source-editor {
 }
 
 .milkdown .milkdown-code-block .codemirror-host .cm-scroller {
-  padding: 10px 0;
+  padding: var(--code-scroll-padding) 0;
+}
+
+/* Keep identical line boxes when scrolling swaps the two representations. */
+.milkdown .milkdown-code-block .codemirror-host .cm-scroller,
+.milkdown .milkdown-code-block pre.milkdown-code-block-placeholder,
+.milkdown .milkdown-code-block .milkdown-code-block-placeholder pre {
   font-family: var(--font-mono);
   font-size: 0.88em;
   line-height: 1.6;
+}
+
+.milkdown .milkdown-code-block .cm-content {
+  min-height: calc(var(--code-lines, 1) * 1lh + 8px);
+}
+
+.milkdown .milkdown-code-block pre.milkdown-code-block-placeholder,
+.milkdown .milkdown-code-block .milkdown-code-block-placeholder pre {
+  min-height: var(--code-body-min-height);
+  /* Match .cm-content's 4px inset and .cm-line's horizontal padding. */
+  padding-block: calc(var(--code-scroll-padding) + 4px);
+  padding-inline: 6px 2px;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.milkdown .milkdown-code-block .milkdown-code-block-placeholder code {
+  display: block;
+  width: max-content;
+  font: inherit;
+}
+
+/* CodeMirror counts an empty final line, including after a trailing newline. */
+.milkdown .milkdown-code-block .milkdown-code-block-placeholder code::after {
+  content: '\200b';
 }
 
 .milkdown .milkdown-code-block .cm-scroller,
@@ -1544,6 +1585,7 @@ html.dark .milkdown-host {
   color-scheme: dark;
 }
 
+.milkdown .milkdown-code-block pre.milkdown-code-block-placeholder,
 .milkdown .milkdown-code-block .milkdown-code-block-placeholder pre,
 .milkdown .milkdown-code-block .codemirror-host pre,
 .milkdown .milkdown-code-block .preview-panel pre {

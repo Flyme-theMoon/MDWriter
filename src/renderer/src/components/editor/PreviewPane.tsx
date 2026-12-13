@@ -6,6 +6,8 @@ import {
   useRef,
   type MouseEvent as ReactMouseEvent
 } from 'react'
+import { flushSync } from 'react-dom'
+import { useScheduledMarkdown } from '../../markdown/useScheduledMarkdown'
 import { renderMarkdown } from '../../markdown/renderer'
 import { openMarkdownLink } from '../../markdown/links'
 import {
@@ -13,11 +15,12 @@ import {
   renderMermaidToElement,
   rerenderMermaidElement
 } from '../../markdown/mermaid'
-import { fileUrlToPath } from '../../markdown/imagePaths'
+import { fileUrlToPath, resolveImagePaths } from '../../markdown/imagePaths'
 import type { OutlineHeading } from '../../markdown/outline'
 
 export interface PreviewPaneProps {
   markdown: string
+  filePath: string | null
   onImagePreview?: (src: string) => void
   dark?: boolean
 }
@@ -27,13 +30,16 @@ export interface PreviewPaneHandle {
 }
 
 export const PreviewPane = forwardRef<PreviewPaneHandle, PreviewPaneProps>(
-  function PreviewPane({ markdown, onImagePreview, dark = false }, ref) {
+  function PreviewPane({ markdown, filePath, onImagePreview, dark = false }, ref) {
   const containerRef = useRef<HTMLElement>(null)
+
+  const { snapshot, flush } = useScheduledMarkdown(markdown)
 
   useImperativeHandle(
     ref,
     () => ({
       scrollToHeading(heading: OutlineHeading) {
+        if (snapshot !== markdown) flushSync(flush)
         const container = containerRef.current
         if (!container) return
 
@@ -49,10 +55,13 @@ export const PreviewPane = forwardRef<PreviewPaneHandle, PreviewPaneProps>(
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
     }),
-    []
+    [snapshot, markdown, flush]
   )
 
-  const html = useMemo(() => renderMarkdown(markdown), [markdown])
+  const html = useMemo(
+    () => renderMarkdown(resolveImagePaths(snapshot, filePath)),
+    [snapshot, filePath]
+  )
 
   useEffect(() => {
     const container = containerRef.current

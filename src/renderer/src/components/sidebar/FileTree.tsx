@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -27,6 +28,8 @@ export interface PendingRenameEntry {
 
 interface FileTreeProps {
   roots: OpenDirectoryResult[]
+  expansion: ReadonlyMap<string, boolean>
+  onExpand: (path: string, expanded: boolean) => void
   activePath: string | null
   selectedFolderPath: string | null
   pendingCreate: PendingCreateEntry | null
@@ -43,24 +46,15 @@ interface FileTreeProps {
   onCancelRename: () => void
 }
 
-interface TreeNodeProps {
+interface TreeNodeProps extends Omit<FileTreeProps, 'roots'> {
   node: FileNode
   depth: number
-  rootPaths: string[]
-  activePath: string | null
-  selectedFolderPath: string | null
-  pendingCreate: PendingCreateEntry | null
-  pendingRename: PendingRenameEntry | null
-  onOpenFile: (node: FileNode) => void
-  onSelectFolder: (path: string) => void
-  onContextMenu: (
-    event: ReactMouseEvent<HTMLElement>,
-    node: FileNode
-  ) => void
-  onCreateName: (name: string) => void
-  onCancelCreate: () => void
-  onRenameName: (name: string) => void
-  onCancelRename: () => void
+}
+
+interface FileRowProps extends Pick<FileTreeProps, 'onOpenFile' | 'onContextMenu'> {
+  node: FileNode
+  depth: number
+  active: boolean
 }
 
 function NewEntryInput({
@@ -200,10 +194,36 @@ function RenameEntryInput({
   )
 }
 
-function TreeNode({
+const FileRow = memo(function FileRow({
+  node, depth, active, onOpenFile, onContextMenu
+}: FileRowProps) {
+  return (
+    <button
+      className={`file-item${active ? ' active' : ''}`}
+      type="button"
+      style={{ paddingLeft: 10 + depth * 14 }}
+      role="treeitem"
+      onClick={() => onOpenFile(node)}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onContextMenu(event, node)
+      }}
+    >
+      {node.kind === 'pdf' ? (
+        <FileType size={15} className="file-type-icon" />
+      ) : (
+        <FileText size={15} className="file-type-icon" />
+      )}
+      <span title={node.name}>{node.name}</span>
+    </button>
+  )
+})
+
+const TreeNode = memo(function TreeNode({
   node,
   depth,
-  rootPaths,
+  expansion,
+  onExpand,
   activePath,
   selectedFolderPath,
   pendingCreate,
@@ -216,59 +236,15 @@ function TreeNode({
   onRenameName,
   onCancelRename
 }: TreeNodeProps) {
-  const [expanded, setExpanded] = useState(() => depth === 0)
+  const expanded = expansion.get(node.path) ?? (depth === 0)
   const paddingLeft = 10 + depth * 14
 
-  useEffect(() => {
-    if (pendingCreate?.directoryPath === node.path) {
-      setExpanded(true)
-    }
-  }, [pendingCreate?.directoryPath, node.path])
-
-  if (node.type === 'file') {
-    if (pendingRename?.path === node.path) {
-      return (
-        <RenameEntryInput
-          key={node.path}
-          kind="file"
-          initialName={node.name}
-          depth={depth}
-          onRenameName={onRenameName}
-          onCancelRename={onCancelRename}
-        />
-      )
-    }
-
-    return (
-      <button
-        className={`file-item${node.path === activePath ? ' active' : ''}`}
-        key={node.path}
-        type="button"
-        style={{ paddingLeft }}
-        role="treeitem"
-        onClick={() => onOpenFile(node)}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          onContextMenu(event, node)
-        }}
-      >
-        {node.kind === 'pdf' ? (
-          <FileType size={15} className="file-type-icon" />
-        ) : (
-          <FileText size={15} className="file-type-icon" />
-        )}
-        <span title={node.name}>{node.name}</span>
-      </button>
-    )
-  }
-
-  const isRoot = rootPaths.includes(node.path)
 
   if (pendingRename?.path === node.path) {
     return (
       <RenameEntryInput
         key={node.path}
-        kind="folder"
+        kind={node.type === 'directory' ? 'folder' : 'file'}
         initialName={node.name}
         depth={depth}
         onRenameName={onRenameName}
@@ -287,7 +263,7 @@ function TreeNode({
         role="treeitem"
         aria-expanded={expanded}
         onClick={() => {
-          setExpanded((current) => !current)
+          onExpand(node.path, !expanded)
           onSelectFolder(node.path)
         }}
         onContextMenu={(event) => {
@@ -315,46 +291,43 @@ function TreeNode({
       {expanded && node.children && node.children.length > 0 && (
         <div className="file-tree-children">
           {node.children.map((child) => (
-            <TreeNode
-              key={child.path}
-              node={child}
-              depth={depth + 1}
-              rootPaths={rootPaths}
-              activePath={activePath}
-              selectedFolderPath={selectedFolderPath}
-              pendingCreate={pendingCreate}
-              pendingRename={pendingRename}
-              onOpenFile={onOpenFile}
-              onSelectFolder={onSelectFolder}
-              onContextMenu={onContextMenu}
-              onCreateName={onCreateName}
-              onCancelCreate={onCancelCreate}
-              onRenameName={onRenameName}
-              onCancelRename={onCancelRename}
-            />
+            child.type === 'file' && pendingRename?.path !== child.path ? (
+              <FileRow
+                key={child.path}
+                node={child}
+                depth={depth + 1}
+                active={child.path === activePath}
+                onOpenFile={onOpenFile}
+                onContextMenu={onContextMenu}
+              />
+            ) : (
+              <TreeNode
+                key={child.path}
+                node={child}
+                depth={depth + 1}
+                expansion={expansion}
+                onExpand={onExpand}
+                activePath={activePath}
+                selectedFolderPath={selectedFolderPath}
+                pendingCreate={pendingCreate}
+                pendingRename={pendingRename}
+                onOpenFile={onOpenFile}
+                onSelectFolder={onSelectFolder}
+                onContextMenu={onContextMenu}
+                onCreateName={onCreateName}
+                onCancelCreate={onCancelCreate}
+                onRenameName={onRenameName}
+                onCancelRename={onCancelRename}
+              />
+            )
           ))}
         </div>
       )}
     </div>
   )
-}
+})
 
-export function FileTree({
-  roots,
-  activePath,
-  selectedFolderPath,
-  pendingCreate,
-  pendingRename,
-  onOpenFile,
-  onSelectFolder,
-  onContextMenu,
-  onCreateName,
-  onCancelCreate,
-  onRenameName,
-  onCancelRename
-}: FileTreeProps) {
-  const rootPaths = roots.map((root) => root.path)
-
+export const FileTree = memo(function FileTree({ roots, ...props }: FileTreeProps) {
   return (
     <div className="file-tree" role="tree">
       {roots.map((root) => (
@@ -367,20 +340,9 @@ export function FileTree({
             children: root.tree
           }}
           depth={0}
-          rootPaths={rootPaths}
-          activePath={activePath}
-          selectedFolderPath={selectedFolderPath}
-          pendingCreate={pendingCreate}
-          pendingRename={pendingRename}
-          onOpenFile={onOpenFile}
-          onSelectFolder={onSelectFolder}
-          onContextMenu={onContextMenu}
-          onCreateName={onCreateName}
-          onCancelCreate={onCancelCreate}
-          onRenameName={onRenameName}
-          onCancelRename={onCancelRename}
+          {...props}
         />
       ))}
     </div>
   )
-}
+})

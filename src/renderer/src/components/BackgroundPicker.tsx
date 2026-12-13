@@ -143,7 +143,7 @@ export function useWallpaper() {
   }
 
   return {
-    url, picture, blur,
+    image, url, picture, blur,
     panel: systemBackground ? systemPanel : panel,
     change, reset: () => change(null, true), busy, error, systemBackground, reduceTransparency,
     toggleSystemBackground: isMac ? toggleSystemBackground : undefined

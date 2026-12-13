@@ -894,6 +894,10 @@ const MilkdownInstance = forwardRef<PreviewEditorHandle, PreviewEditorProps>(
             languages: editorLanguages,
             extensions: [
               syntaxHighlighting(vscodeHighlightStyle),
+              // Reserve unwrapped rows before CodeMirror measures its virtual gaps.
+              CodeMirrorView.contentAttributes.compute(['doc'], (state) => ({
+                style: `--code-lines: ${state.doc.lines}`
+              })),
               codeBlockSelectAllKeymap,
               ...codeBlockJsonExtensions
             ],

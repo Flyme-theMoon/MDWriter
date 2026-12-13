@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -39,60 +40,12 @@ import type {
 } from '@shared/types/files'
 import type { AppState } from '@shared/types/state'
 import type { OutlineHeading } from './markdown/outline'
-import { buildOutlineTree, extractOutline } from './markdown/outline'
-import {
-  fileUrlToPath,
-  relativizeImagePaths,
-  resolveImagePaths,
-  toFileUrl
-} from './markdown/imagePaths'
+import { relativizeImagePaths, resolveImagePaths } from './markdown/imagePaths'
+import { useDocumentTabs, type EditorTab } from './useDocumentTabs'
+import { Wallpaper } from './components/Wallpaper'
 import { BackgroundPicker, useWallpaper } from './components/BackgroundPicker'
 import { AppCloseDialog } from './components/AppCloseDialog'
 import { FileDeleteDialog } from './components/FileDeleteDialog'
-
-// Copy images from temp paths to the file's images/ directory and update references
-async function resolveTempImages(
-  content: string,
-  fileDir: string
-): Promise<string> {
-  if (!window.mdwriter) return content
-
-  const normalizedFileDir = fileDir.replace(/\\/g, '/')
-  const fileUrlRegex =
-    /!\[([^\]]*)\]\((file:\/\/[^)\s]+)(\s+(["'][^"']*["'])\s*)?\)/g
-
-  const replacements: Array<{ full: string; replacement: string }> = []
-  let match
-
-  while ((match = fileUrlRegex.exec(content)) !== null) {
-    const [full, alt, urlPart] = match
-    const href = fileUrlToPath(urlPart)
-
-    // Skip paths already under the current fileDir
-    if (href.startsWith(normalizedFileDir)) {
-      continue
-    }
-
-    // eslint-disable-next-line no-await-in-loop
-    const result = await window.mdwriter.moveImageToDir({
-      sourcePath: href,
-      targetDir: fileDir
-    })
-
-    if ('error' in result) continue
-
-    const newSrc = toFileUrl(`${normalizedFileDir}/${result.relativePath}`)
-    replacements.push({ full, replacement: `![${alt}](${newSrc})` })
-  }
-
-  // Apply all replacements
-  let updated = content
-  for (const { full, replacement } of replacements) {
-    updated = updated.replace(full, replacement)
-  }
-
-  return updated
-}
 
 import { ImageLightbox } from './components/ImageLightbox'
 import { WindowControls } from './components/WindowControls'
@@ -108,7 +61,11 @@ import {
   type PendingCreateEntry,
   type PendingRenameEntry
 } from './components/sidebar/FileTree'
-import { OutlineTree } from './components/sidebar/OutlineTree'
+import { SidebarResizer } from './components/sidebar/SidebarResizer'
+import { SidebarScroll } from './components/sidebar/SidebarScroll'
+import { useSidebarHandler } from './components/sidebar/useSidebarHandler'
+import { useFolderExpansion } from './components/sidebar/useFolderExpansion'
+import { OutlineTree, type OutlineState } from './components/sidebar/OutlineTree'
 import { ShortcutDialog } from './components/ShortcutDialog'
 import { UnsavedDialog } from './components/UnsavedDialog'
 import { findFuzzyRanges } from './search/fuzzy'
@@ -133,14 +90,6 @@ const PreviewEditor = lazy(() =>
     default: module.PreviewEditor
   }))
 )
-
-interface EditorTab {
-  id: string
-  title: string
-  content: string
-  path: string | null
-  dirty: boolean
-}
 
 interface FileContextMenuState {
   x: number
@@ -183,8 +132,6 @@ function isInsideOrEqual(childPath: string, parentPath: string): boolean {
   )
 }
 
-const initialTabs: EditorTab[] = []
-
 // Keep the glint local to the hovered control, outside React render state.
 function moveGlint(event: ReactMouseEvent<HTMLDivElement>): void {
   const element = event.currentTarget
@@ -194,8 +141,11 @@ function moveGlint(event: ReactMouseEvent<HTMLDivElement>): void {
 }
 
 export default function App() {
-  const [tabs, setTabs] = useState<EditorTab[]>(initialTabs)
-  const [activeTabId, setActiveTabId] = useState(initialTabs[0]?.id ?? '')
+  const { tabs, tabsRef, setTabs, saveTab } = useDocumentTabs(
+    () => refreshWorkspaces(workspacesRef.current)
+  )
+  const [activeTabId, setActiveTabId] = useState('')
+  const closeAttempt = useRef(0)
   const [tabStripOverflowLeft, setTabStripOverflowLeft] = useState(false)
   const [tabStripOverflowRight, setTabStripOverflowRight] = useState(false)
   const [mode, setMode] = useState<EditorMode>('split')
@@ -213,7 +163,11 @@ export default function App() {
   const [copiedFile, setCopiedFile] = useState<CopiedMarkdown | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteFileTarget | null>(null)
   const [pendingCloseTabId, setPendingCloseTabId] = useState<string | null>(null)
-  const [activeOutlineId, setActiveOutlineId] = useState<string | null>(null)
+  const { expansion, onExpand, moveFolder } = useFolderExpansion(
+    workspaces, pendingCreate?.directoryPath
+  )
+  const scrollPositions = useRef(new Map<string, number>())
+  const outlines = useRef(new Map<string, OutlineState>())
   const [hydrated, setHydrated] = useState(false)
   const [pendingAppClose, setPendingAppClose] = useState(false)
   const [showShortcuts, setShowShortcuts] = useState(false)
@@ -221,7 +175,6 @@ export default function App() {
   const [exporting, setExporting] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(220)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [resizingSidebar, setResizingSidebar] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const [currentSearchOpen, setCurrentSearchOpen] = useState(false)
   const [currentSearchQuery, setCurrentSearchQuery] = useState('')
@@ -257,14 +210,21 @@ export default function App() {
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
   const firstTabId = tabs[0]?.id
   const lastTabId = tabs.at(-1)?.id
-  const outlineHeadings = useMemo(
-    () => extractOutline(activeTab?.content ?? ''),
-    [activeTab?.content]
-  )
-  const outlineTree = useMemo(
-    () => buildOutlineTree(outlineHeadings),
-    [outlineHeadings]
-  )
+  const sidebarView = sidebarMode === 'outline'
+    ? 'outline:' + activeTabId
+    : globalSearchOpen ? 'search' : 'files'
+
+  useEffect(() => {
+    const ids = new Set(tabsRef.current.map((tab) => tab.id))
+    for (const id of outlines.current.keys()) {
+      if (!ids.has(id)) outlines.current.delete(id)
+    }
+    for (const view of scrollPositions.current.keys()) {
+      if (view.startsWith('outline:') && !ids.has(view.slice(8))) {
+        scrollPositions.current.delete(view)
+      }
+    }
+  }, [tabs.length, tabsRef])
 
   const buildAppState = (
     tabList: EditorTab[] = tabs,
@@ -464,7 +424,7 @@ export default function App() {
             let content = savedTab.path
               ? relativizeImagePaths(savedTab.content ?? '', savedTab.path)
               : savedTab.content ?? ''
-            if (!content && savedTab.path) {
+            if (savedTab.content == null && savedTab.path) {
               try {
                 content = relativizeImagePaths(
                   (await mdwriter.readFile(savedTab.path)).content,
@@ -615,17 +575,17 @@ export default function App() {
   }
 
   const closeTab = (id: string): void => {
-    const index = tabs.findIndex((tab) => tab.id === id)
-    const nextTabs = tabs.filter((tab) => tab.id !== id)
+    const index = tabsRef.current.findIndex((tab) => tab.id === id)
+    if (index < 0) return
+    const nextTabs = tabsRef.current.filter((tab) => tab.id !== id)
     setTabs(nextTabs)
-    if (activeTabId === id) {
-      const nextId = nextTabs[Math.max(0, index - 1)]?.id ?? ''
-      setActiveTabId(nextId)
-    }
+    setActiveTabId((current) =>
+      current === id ? nextTabs[Math.max(0, index - 1)]?.id ?? '' : current
+    )
   }
 
   const requestCloseTab = (id: string): void => {
-    const tab = tabs.find((item) => item.id === id)
+    const tab = tabsRef.current.find((item) => item.id === id)
     if (!tab) return
     if (tab.dirty) {
       setPendingCloseTabId(id)
@@ -714,7 +674,7 @@ export default function App() {
   }, [workspaces])
 
   const openReadFile = (file: ReadFileResult): void => {
-    const existing = tabs.find((tab) => tab.path === file.path)
+    const existing = tabsRef.current.find((tab) => tab.path === file.path)
     if (existing) {
       setActiveTabId(existing.id)
       return
@@ -883,6 +843,7 @@ export default function App() {
     newPath: string,
     kind: 'file' | 'folder'
   ): void => {
+    if (kind === 'folder') moveFolder(oldPath, newPath)
     setTabs((current) =>
       current.map((tab) => {
         if (tab.path === oldPath) {
@@ -941,15 +902,14 @@ export default function App() {
         name
       })
 
-      let rootsToRefresh = workspaces
       if (entry.kind === 'folder' && workspaces.some((root) => root.path === oldPath)) {
         const renamedRoot = await window.mdwriter.readDirectory(result.path)
-        rootsToRefresh = workspaces.map((root) =>
-          root.path === oldPath ? renamedRoot : root
+        setWorkspaces((current) =>
+          current.map((root) => root.path === oldPath ? renamedRoot : root)
         )
       }
-      await refreshWorkspaces(rootsToRefresh)
       rebasePathsForMove(oldPath, result.path, entry.kind)
+      await refreshWorkspaces(workspaces.filter((root) => root.path !== oldPath))
     } catch {
       setPendingRename(entry)
     }
@@ -1027,110 +987,20 @@ export default function App() {
     const target = deleteTarget
     setDeleteTarget(null)
 
-    if (target.kind === 'folder') {
-      // Close all tabs that are inside the deleted folder
-      const separator = target.path.includes('\\') ? '\\' : '/'
-      const prefix = target.path.endsWith(separator)
-        ? target.path
-        : `${target.path}${separator}`
-      const remaining = tabs.filter((tab) => {
-        if (!tab.path) return true
-        return !tab.path.startsWith(prefix)
-      })
-      await window.mdwriter.deleteFile({ path: target.path })
-      await refreshWorkspaces()
-
-      if (remaining.length === 0) {
-        setTabs([])
-        setActiveTabId('')
-        return
-      }
-
-      setTabs(remaining)
-      if (activeTab && remaining.every((t) => t.id !== activeTab.id)) {
-        const index = tabs.findIndex((tab) => tab.id === activeTab?.id)
-        setActiveTabId(
-          remaining[Math.max(0, index - 1)]?.id ?? remaining[0].id
-        )
-      }
-      return
-    }
-
-    const remaining = tabs.filter((tab) => tab.path !== target.path)
     await window.mdwriter.deleteFile({ path: target.path })
     await refreshWorkspaces()
-
-    if (remaining.length === 0) {
-      setTabs([])
-      setActiveTabId('')
-      return
-    }
-
+    const current = tabsRef.current
+    const remaining = current.filter((tab) =>
+      !tab.path || (target.kind === 'folder'
+        ? !isInsideOrEqual(tab.path, target.path)
+        : tab.path !== target.path)
+    )
     setTabs(remaining)
-    if (activeTab?.path === target.path) {
-      const index = tabs.findIndex((tab) => tab.id === activeTab?.id)
-      setActiveTabId(
-        remaining[Math.max(0, index - 1)]?.id ?? remaining[0].id
-      )
-    }
-  }
-
-  const saveTab = async (id: string): Promise<string | null> => {
-    if (!window.mdwriter) return null
-    const tab = tabs.find((item) => item.id === id)
-    if (!tab) return null
-
-    // Markdown files should keep relative image paths. On first save, temp
-    // images are also moved into the file's images directory.
-    const content = tab.path ? relativizeImagePaths(tab.content, tab.path) : tab.content
-
-    const result = await window.mdwriter.saveFile({
-      path: tab.path,
-      content,
-      defaultName: tab.title
+    setActiveTabId((id) => {
+      if (remaining.some((tab) => tab.id === id)) return id
+      const index = current.findIndex((tab) => tab.id === id)
+      return remaining[Math.max(0, index - 1)]?.id ?? remaining[0]?.id ?? ''
     })
-
-    if (!result.canceled && result.path) {
-      const savedPath = result.path
-      let processedContent = content
-
-      // First save - resolve temporary images to permanent directory
-      if (!tab.path) {
-        const fileDir = savedPath.replace(/\\/g, '/').replace(/\/[^/]+$/, '')
-        processedContent = await resolveTempImages(content, fileDir)
-        const relativeContent = relativizeImagePaths(processedContent, savedPath)
-
-        if (relativeContent !== content) {
-          // Save again with updated image paths
-          await window.mdwriter.saveFile({
-            path: savedPath,
-            content: relativeContent,
-            defaultName: tab.title
-          })
-          processedContent = relativeContent
-        }
-      }
-
-      setTabs((current) =>
-        current.map((tab) =>
-          tab.id === id
-            ? {
-                ...tab,
-                path: savedPath,
-                title: savedPath.split(/[\\/]/).pop() ?? tab.title,
-                content: processedContent,
-                dirty: false
-              }
-            : tab
-        )
-      )
-      if (savedPath !== tab.path) {
-        await refreshWorkspaces()
-      }
-      return savedPath
-    }
-
-    return null
   }
 
   const getActiveTabExportSource = async (): Promise<{
@@ -1143,11 +1013,9 @@ export default function App() {
       const savedPath = await saveTab(activeTab.id)
       if (!savedPath) return null
 
-      const file = await window.mdwriter.readFile(savedPath)
-      return {
-        path: savedPath,
-        content: relativizeImagePaths(file.content, savedPath)
-      }
+      const saved = tabsRef.current.find((tab) => tab.id === activeTab.id)
+      if (!saved || saved.dirty || saved.path !== savedPath) return null
+      return { path: savedPath, content: saved.content }
     }
 
     return {
@@ -1202,18 +1070,34 @@ export default function App() {
   const handleBeforeClose = async (): Promise<void> => {
     if (!window.mdwriter) return
 
-    const dirtyTabs = tabs.filter((tab) => tab.dirty)
-    if (dirtyTabs.length > 0) {
+    if (tabsRef.current.some((tab) => tab.dirty)) {
       setPendingAppClose(true)
       return
     }
+    await confirmCleanClose(++closeAttempt.current)
+  }
 
+  const confirmCleanClose = async (attempt: number): Promise<void> => {
+    const api = window.mdwriter
+    if (!api || attempt !== closeAttempt.current) return
+    const current = tabsRef.current
+    if (current.some((tab) => tab.dirty)) {
+      setPendingAppClose(true)
+      return
+    }
     if (stateSaveTimerRef.current !== null) {
       window.clearTimeout(stateSaveTimerRef.current)
       stateSaveTimerRef.current = null
     }
-    await window.mdwriter.saveAppState(buildAppState())
-    window.mdwriter.confirmClose()
+    await api.saveAppState(buildAppState(current))
+    if (attempt !== closeAttempt.current) return
+    if (tabsRef.current !== current) {
+      setPendingAppClose(tabsRef.current.some((tab) => tab.dirty))
+      api.cancelClose()
+      return
+    }
+    setPendingAppClose(false)
+    api.confirmClose()
   }
 
   beforeCloseRef.current = () => {
@@ -1230,36 +1114,24 @@ export default function App() {
   const handleAppCloseSaveAll = async (): Promise<void> => {
     if (!window.mdwriter) return
 
-    const savedPaths = new Map<string, string>()
-    for (const tab of tabs) {
+    const attempt = ++closeAttempt.current
+    for (const tab of tabsRef.current) {
       if (!tab.dirty) continue
       const savedPath = await saveTab(tab.id)
+      if (attempt !== closeAttempt.current) return
       if (!savedPath) {
         window.mdwriter.cancelClose()
         return
       }
-      savedPaths.set(tab.id, savedPath)
     }
-
-    const finalTabs = tabs.map((tab) => {
-      const savedPath = savedPaths.get(tab.id)
-      return savedPath ? { ...tab, path: savedPath, dirty: false } : tab
-    })
-    if (stateSaveTimerRef.current !== null) {
-      window.clearTimeout(stateSaveTimerRef.current)
-      stateSaveTimerRef.current = null
-    }
-    await window.mdwriter.saveAppState(
-      buildAppState(finalTabs, activeTab?.id)
-    )
-    setPendingAppClose(false)
-    window.mdwriter.confirmClose()
+    await confirmCleanClose(attempt)
   }
 
   const handleAppCloseDiscardAll = async (): Promise<void> => {
     if (!window.mdwriter) return
 
-    const finalTabs = tabs
+    const attempt = ++closeAttempt.current
+    const finalTabs = tabsRef.current
       .filter((tab) => tab.path !== null)
       .map((tab) => ({ ...tab, dirty: false }))
     const finalActiveId = finalTabs.some((tab) => tab.id === activeTab?.id)
@@ -1272,18 +1144,23 @@ export default function App() {
     await window.mdwriter.saveAppState(
       buildAppState(finalTabs, finalActiveId)
     )
+    if (attempt !== closeAttempt.current) return
     setPendingAppClose(false)
     window.mdwriter.confirmClose()
   }
 
   const handleAppCloseCancel = (): void => {
+    closeAttempt.current++
     setPendingAppClose(false)
     window.mdwriter?.cancelClose()
   }
 
   const handleDialogSave = async (): Promise<void> => {
     if (!pendingCloseTabId) return
-    if ((await saveTab(pendingCloseTabId)) !== null) {
+    const attempt = ++closeAttempt.current
+    const path = await saveTab(pendingCloseTabId)
+    const latest = tabsRef.current.find((tab) => tab.id === pendingCloseTabId)
+    if (path && latest && !latest.dirty && attempt === closeAttempt.current) {
       setPendingCloseTabId(null)
       closeTab(pendingCloseTabId)
     }
@@ -1291,6 +1168,7 @@ export default function App() {
 
   const handleDialogDiscard = (): void => {
     if (!pendingCloseTabId) return
+    closeAttempt.current++
     const id = pendingCloseTabId
     setPendingCloseTabId(null)
     closeTab(id)
@@ -1374,7 +1252,6 @@ export default function App() {
   }
 
   const handleOutlineSelect = (heading: OutlineHeading): void => {
-    setActiveOutlineId(heading.id)
     if (mode === 'source') {
       sourceEditorRef.current?.focusHeading(heading.line)
     } else if (mode === 'preview') {
@@ -1504,6 +1381,7 @@ export default function App() {
 
   const openGlobalSearch = (): void => {
     setSidebarMode('files')
+    scrollPositions.current.delete('search')
     setGlobalSearchOpen(true)
     setGlobalSearchQuery('')
     setGlobalSearchResults([])
@@ -1570,6 +1448,13 @@ export default function App() {
     setMode('preview')
     setPendingSearchJump(match)
   }
+
+  const treeOpen = useSidebarHandler(openFileFromTree)
+  const treeContextMenu = useSidebarHandler(handleFileContextMenu)
+  const treeCreate = useSidebarHandler(handleCreateEntry)
+  const treeRename = useSidebarHandler(handleRenameEntry)
+  const cancelCreate = useCallback(() => setPendingCreate(null), [])
+  const cancelRename = useCallback(() => setPendingRename(null), [])
 
   const tabStrip = (
     <div
@@ -1735,25 +1620,16 @@ export default function App() {
   return (
     <div
       data-vibrancy={wallpaper.systemBackground || undefined}
-      className={`app-shell${resizingSidebar ? ' resizing-sidebar' : ''}${isMac ? ' platform-darwin' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
+      className={`app-shell${isMac ? ' platform-darwin' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
       style={{ '--sidebar-width': `${sidebarCollapsed ? 36 : sidebarWidth}px` } as CSSProperties}
     >
-      {wallpaper.url && (
-        <div
-          className="wallpaper-layer"
-          style={{
-            opacity: wallpaper.picture.value / 100,
-            '--wallpaper-blur': `${wallpaper.blur.value}px`
-          } as CSSProperties}
-        >
-          <img
-            className="window-wallpaper"
-            alt=""
-            src={wallpaper.url}
-            onError={(event) => { event.currentTarget.hidden = true }}
-            onLoad={(event) => { event.currentTarget.hidden = false }}
-          />
-        </div>
+      {wallpaper.image && wallpaper.url && (
+        <Wallpaper
+          image={wallpaper.image}
+          url={wallpaper.url}
+          opacity={wallpaper.picture.value / 100}
+          radius={wallpaper.blur.value}
+        />
       )}
       <header className="topbar">
         <div className="brand">
@@ -1809,7 +1685,7 @@ export default function App() {
               <PanelLeftClose size={14} />
             </button>
           </div>
-          <div className="sidebar-scroll">
+          <SidebarScroll key={sidebarView} view={sidebarView} positions={scrollPositions.current}>
             {sidebarMode === 'files' ? (
               <>
                 {globalSearchOpen ? (
@@ -1882,17 +1758,19 @@ export default function App() {
               ) : workspaces.length > 0 ? (
                 <FileTree
                   roots={workspaces}
+                  expansion={expansion}
+                  onExpand={onExpand}
                   activePath={activeTab?.path ?? null}
                   selectedFolderPath={selectedFolderPath}
                   pendingCreate={pendingCreate}
-                  onOpenFile={openFileFromTree}
+                  onOpenFile={treeOpen}
                   onSelectFolder={setSelectedFolderPath}
-                  onContextMenu={handleFileContextMenu}
+                  onContextMenu={treeContextMenu}
                   pendingRename={pendingRename}
-                  onCreateName={(name) => void handleCreateEntry(name)}
-                  onCancelCreate={() => setPendingCreate(null)}
-                  onRenameName={(name) => void handleRenameEntry(name)}
-                  onCancelRename={() => setPendingRename(null)}
+                  onCreateName={treeCreate}
+                  onCancelCreate={cancelCreate}
+                  onRenameName={treeRename}
+                  onCancelRename={cancelRename}
                 />
               ) : (
                 <div className="file-list">
@@ -1912,40 +1790,22 @@ export default function App() {
             </>
           ) : (
             <OutlineTree
-              nodes={outlineTree}
-              activeId={activeOutlineId}
+              key={activeTabId}
+              markdown={activeTab?.content ?? ''}
+              initialState={outlines.current.get(activeTabId)}
+              onStateChange={(state) => outlines.current.set(activeTabId, state)}
               onSelect={handleOutlineSelect}
             />
           )}
-        </div>
-      </aside>
+          </SidebarScroll>
+        </aside>
       )}
 
       {!sidebarCollapsed && (
-        <div
-          className={`sidebar-resizer${resizingSidebar ? ' active' : ''}`}
-          role="separator"
-          aria-orientation="vertical"
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId)
-            setResizingSidebar(true)
-          }}
-          onPointerMove={(event) => {
-            if (!resizingSidebar) return
-            setSidebarWidth(Math.min(420, Math.max(180, event.clientX)))
-          }}
-          onPointerUp={(event) => {
-            setResizingSidebar(false)
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              event.currentTarget.releasePointerCapture(event.pointerId)
-            }
-          }}
-          onPointerCancel={(event) => {
-            setResizingSidebar(false)
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              event.currentTarget.releasePointerCapture(event.pointerId)
-            }
-          }}
+        <SidebarResizer
+          width={sidebarWidth}
+          longSplit={mode === 'split' && (activeTab?.content.length ?? 0) >= 100 * 1024}
+          onCommit={setSidebarWidth}
         />
       )}
 
@@ -2024,11 +1884,10 @@ export default function App() {
                   </div>
                   <div className="preview-pane">
                     <PreviewPane
+                      key={activeTab.id}
                       ref={splitPreviewRef}
-                      markdown={resolveImagePaths(
-                        activeTab.content,
-                        activeTab.path
-                      )}
+                      markdown={activeTab.content}
+                      filePath={activeTab.path}
                       dark={dark}
                       onImagePreview={setLightboxSrc}
                     />
@@ -2089,7 +1948,10 @@ export default function App() {
           title={tabs.find((tab) => tab.id === pendingCloseTabId)?.title ?? '文档'}
           onSave={() => void handleDialogSave()}
           onDiscard={handleDialogDiscard}
-          onCancel={() => setPendingCloseTabId(null)}
+          onCancel={() => {
+            closeAttempt.current++
+            setPendingCloseTabId(null)
+          }}
         />
       )}
 

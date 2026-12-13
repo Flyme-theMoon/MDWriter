@@ -79,7 +79,7 @@ export function extractOutline(markdown: string): OutlineHeading[] {
         line
       })
     }
-    line += token.raw.split(/\r\n|\r|\n/).length
+    line += token.raw.split(/\r\n|\r|\n/).length - 1
   }
 
   return headings
