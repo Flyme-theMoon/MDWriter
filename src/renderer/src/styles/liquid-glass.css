@@ -3,8 +3,6 @@
   --capsule-height: 38px;
   --sidebar-accent: #47301e0c;
   --glass: #ffffff65;
-  --rim: #ffffffcc;
-  --shine: #fffffff2;
   --shade: #34251413;
   --lens: #ffffffca;
   --paper-color: #fffefa;
@@ -17,8 +15,6 @@
 :root.dark {
   --sidebar-accent: #ffffff12;
   --glass: #33333190;
-  --rim: #ffffff24;
-  --shine: #ffffff36;
   --shade: #08080636;
   --lens: #ffffff1a;
   --paper-color: #222220;
@@ -28,10 +24,10 @@
 }
 
 :root, :root.dark {
-  --bevel: inset 0 1px 1px var(--shine), inset 0 -1px 2px var(--rim),
-    inset 2px 0 5px #ffffff0c, inset -2px 0 4px #ffffff08;
-  --float: var(--bevel), 0 2px 5px var(--shade), 0 10px 28px var(--shade);
-  --lens-shadow: var(--bevel), 0 2px 6px var(--shade);
+  /* Clip the highlight to the transparent border so the glass stays clear inside. */
+  --rim: linear-gradient(155deg, #ffffffa6, #ffffff26 37%, #ffffff1a 65%, #ffffff6b) border-box border-area;
+  --float: 0 2px 4px var(--shade), 0 6px 16px var(--shade);
+  --lens-shadow: 0 2px 6px var(--shade);
   --soft-line: color-mix(in srgb, var(--foreground) 12%, transparent);
   --control-hover: color-mix(in srgb, var(--primary) 13%, transparent);
   --popup-filter: var(--floating-blur);
@@ -63,7 +59,7 @@
   }
   .app-shell[data-vibrancy] .workspace,
   .app-shell:has(.window-wallpaper:not([hidden])) .workspace {
-    background: color-mix(in srgb, var(--paper-color) var(--panel-opacity), transparent);
+    background: var(--rim), color-mix(in srgb, var(--paper-color) var(--panel-opacity), transparent);
   }
 }
 
@@ -88,9 +84,10 @@
   --glass: color-mix(in srgb, var(--background) 70%, transparent);
 }
 .app-shell:has(.window-wallpaper:not([hidden])) :is(.brand, .window-controls) {
+  position: relative;
   border-radius: 18px;
   background: var(--glass);
-  box-shadow: var(--bevel);
+  box-shadow: var(--lens-shadow);
   backdrop-filter: var(--floating-blur);
 }
 .app-shell:has(.window-wallpaper:not([hidden])) .brand {
@@ -194,17 +191,29 @@
   background: var(--sidebar-accent);
   border-color: transparent;
 }
-.tab.active, button.file-item.active, .outline-row.active,
-.file-tree-directory.selected {
+.tab.active, button.file-item.active, .outline-row.active, .file-tree-directory.selected {
   color: var(--brand-700);
-  background: linear-gradient(150deg, #fff2, transparent 60%), var(--lens);
+  background: var(--rim), linear-gradient(150deg, #fff2, transparent 60%), var(--lens);
   box-shadow: var(--lens-shadow);
-  border-color: var(--rim);
+  border-color: transparent;
+}
+
+/* Borderless rows and title controls must keep their original dimensions. */
+button.file-item.active, .outline-row.active, .file-tree-directory.selected { position: relative; }
+:is(button.file-item.active, .outline-row.active, .file-tree-directory.selected)::before,
+.app-shell:has(.window-wallpaper:not([hidden])) :is(.brand, .window-controls)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background: var(--rim);
+  pointer-events: none;
 }
 
 .top-actions, .mode-switch, .sidebar, .sidebar-rail, .workspace {
-  border: 1px solid var(--rim);
-  background: linear-gradient(145deg, #ffffff1c, transparent 40%, #ffffff0a), var(--glass);
+  border: 1px solid transparent;
+  background: var(--rim), linear-gradient(145deg, #ffffff1c, transparent 40%, #ffffff0a), var(--glass);
   backdrop-filter: blur(16px) saturate(145%);
   box-shadow: var(--float);
   border-radius: 26px;
@@ -214,7 +223,7 @@
   padding: 1px 3px;
   gap: 2px;
   isolation: isolate;
-  background: transparent;
+  background: var(--rim);
   backdrop-filter: none;
 }
 .top-actions::before {
@@ -281,7 +290,7 @@
 .workspace {
   margin: 0 14px 0 12px;
   container-type: inline-size;
-  background: color-mix(in srgb, var(--paper-color) var(--paper-opacity), transparent);
+  background: var(--rim), color-mix(in srgb, var(--paper-color) var(--paper-opacity), transparent);
   overflow: clip;
 }
 /* The stationary image is already blurred beneath the entire window. */
@@ -320,12 +329,12 @@
   font-weight: 600;
   letter-spacing: -.02em;
 }
-.workspace:has(.empty-welcome) { background: var(--glass); }
+.workspace:has(.empty-welcome) { background: var(--rim), var(--glass); }
 .empty-welcome-title { font: 600 28px var(--font-sans); letter-spacing: -.045em; }
 .empty-welcome-content {
   padding: 44px;
-  background: var(--glass);
-  border: 1px solid var(--rim);
+  background: var(--rim), var(--glass);
+  border: 1px solid transparent;
   border-radius: 36px;
   box-shadow: var(--float);
   backdrop-filter: blur(22px);
@@ -395,7 +404,9 @@
   content: '';
   position: absolute;
   border-radius: inherit;
-  background: linear-gradient(160deg, #ffffff38, transparent 65%), var(--lens);
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: var(--rim), linear-gradient(160deg, #ffffff38, transparent 65%), var(--lens);
   box-shadow: var(--lens-shadow);
   pointer-events: none;
 }
@@ -416,31 +427,21 @@
 .unsaved-dialog, .background-picker, .export-menu-popover, .file-context-menu,
 .current-search-bar, .format-bubble, .table-toolbar, .copy-success-toast,
 .milkdown .milkdown-code-block .language-picker {
-  border: 1px solid var(--rim);
+  border: 1px solid transparent;
   border-radius: 17px;
-  background: var(--floating-glass);
-  box-shadow: var(--float), 0 0 0 1px var(--soft-line);
+  background: var(--rim), var(--floating-glass);
+  box-shadow: var(--float);
   backdrop-filter: var(--popup-filter);
 }
 
 /* Keep the filter on the backdrop so labels, icons and tooltips stay sharp. */
 @media (prefers-reduced-transparency: no-preference) {
   [data-lens] {
-    --lens-glint: rgb(255 255 255 / 24%);
-    background: rgb(255 255 255 / 42%);
+    background-color: rgb(255 255 255 / 42%);
     backdrop-filter: blur(1.6px) var(--lens-filter) saturate(125%) var(--popup-alpha,);
-    box-shadow:
-      inset 0 1px 1px var(--shine),
-      inset 0 -1px 2px var(--rim),
-      inset 1px 0 3px var(--lens-glint),
-      inset -1px 0 3px var(--lens-glint),
-      0 0 0 1px var(--soft-line),
-      0 3px 7px var(--shade),
-      0 12px 30px var(--shade);
   }
   :root.dark [data-lens] {
-    background: color-mix(in srgb, var(--popover) 64%, transparent);
-    --lens-glint: rgb(255 255 255 / 10%);
+    background-color: color-mix(in srgb, var(--popover) 64%, transparent);
   }
 }
 
@@ -448,7 +449,7 @@
 .unsaved-dialog {
   padding: 22px;
   border-radius: 26px;
-  box-shadow: var(--float), 0 12px 50px rgb(0 0 0 / 16%), 0 0 0 1px var(--soft-line);
+  box-shadow: 0 2px 4px var(--shade), 0 12px 32px rgb(0 0 0 / 16%);
 }
 .unsaved-dialog-header h2 { font: 600 17px var(--font-sans); }
 .unsaved-dialog-header h2 svg { color: var(--primary); }
@@ -474,10 +475,10 @@
 .shortcut-label { font-size: 13px; }
 .shortcut-row kbd {
   min-width: 0;
-  background: var(--lens);
-  border: 1px solid var(--soft-line);
+  background: var(--rim), var(--lens);
+  border: 1px solid transparent;
   border-radius: 8px;
-  box-shadow: var(--bevel), 0 1px 1px var(--shade);
+  box-shadow: 0 1px 2px var(--shade);
 }
 .app-close-list, .global-search-field, .new-entry-row input {
   border-radius: 14px;
@@ -486,26 +487,27 @@
 }
 .global-search-field:focus-within, .new-entry-row input:focus { border-color: var(--ring); }
 .image-lightbox { background: rgb(0 0 0 / 64%); }
-.lightbox-close { border-radius: 50%; box-shadow: var(--bevel); }
+.lightbox-close { border-radius: 50%; border-color: transparent; background: var(--rim), #ffffff14; }
+.lightbox-close:hover { background: var(--rim), #ffffff29; }
 
 /* Use one finish for raised buttons, keeping primary and destructive actions distinct. */
 .background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button {
   border-radius: 20px;
-  border: 1px solid var(--soft-line);
-  background: var(--lens);
+  border: 1px solid transparent;
+  background: var(--rim), var(--lens);
   box-shadow: var(--lens-shadow);
 }
 .dialog-icon-button { width: 32px; }
-.dialog-button.primary { background: var(--primary); box-shadow: inset 0 1px #fff4, 0 2px 5px var(--shade); }
-.dialog-button.danger { background: color-mix(in srgb, var(--destructive) 9%, transparent); }
+.dialog-button.primary { background: var(--rim), var(--primary); }
+.dialog-button.danger { background: var(--rim), color-mix(in srgb, var(--destructive) 9%, transparent); }
 :is(.background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button):hover:not(:disabled) {
   border-color: color-mix(in srgb, currentColor 32%, transparent);
-  box-shadow: var(--bevel), 0 3px 9px var(--shade);
+  box-shadow: 0 3px 9px var(--shade);
 }
 :is(.background-picker button, .empty-welcome-button, .dialog-button, .dialog-icon-button):active:not(:disabled) {
   box-shadow: inset 0 1px 4px var(--shade);
 }
-.dialog-button.danger:hover { background: color-mix(in srgb, var(--destructive) 16%, transparent); }
+.dialog-button.danger:hover { background: var(--rim), color-mix(in srgb, var(--destructive) 16%, transparent); }
 .background-picker button:disabled { cursor: default; opacity: .5; }
 .export-menu-popover button, .file-context-item, .table-toolbar button, .format-bubble button,
 .current-search-button, .global-search-back, .file-action-button, .sidebar-collapse-button,
@@ -546,9 +548,9 @@ button[data-tooltip]::after {
   transform: translateX(-50%);
   z-index: 30;
   padding: 5px 9px;
-  border: 1px solid var(--soft-line);
+  border: 1px solid transparent;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--popover) 60%, var(--floating-glass));
+  background: var(--rim), color-mix(in srgb, var(--popover) 60%, var(--floating-glass));
   color: var(--foreground);
   font: 500 11px/1.3 var(--font-sans);
   white-space: nowrap;
